@@ -23,6 +23,7 @@ const need = <T>(v: T | null | undefined | "", what: string): T => {
 
 const STAGE_CHANGED = "画面の段階が変わっています。読み直してから操作してください";
 const DIALOG_ID = "kmd00403:dialog";
+const DRAFT_DIFFERS = "元のページの変更内容が画面と違うため、止めました。内容を確かめ直してください";
 
 /** 今の元のページを読み、段階(と、必要なら読めない授業の有無)を確かめる。違えば何も押さない */
 const fresh = (doc: Document, stages: RegStage[], blockUnreadable = false): RegistrationPage => {
@@ -68,10 +69,15 @@ export const next = (core: Core) => press(core, ["notice"], (r) => r.next, "次�
 
 /** 最終確認へ進み、画面の変更内容と元のページが同じで(「見込判定へ」があれば)見込判定まで続けて進む。どちらも申請はしない */
 export const toFinalCheck = async (core: Core, expected: RegDraft): Promise<void> => {
-  await press(core, ["select"], (r) => r.finalCheck, "最終確認へ", true);
+  await core.runLive(async (live) => {
+    const p = fresh(live.doc, ["select"], true);
+    // 保存前に削除した授業は選択の段階のページから消えているので、押す前に比べられるのは追加だけ
+    if (!sameDraft({ ...draftCodes(p), removed: [] }, { ...expected, removed: [] })) throw new NoticeError(DRAFT_DIFFERS);
+    await live.drive([clickLabeled(live.doc, p.refs.finalCheck, "最終確認へ")]);
+  });
   const p = await readRegistration(core);
   if (p.stage !== "confirm" && p.stage !== "judge") throw new NoticeError(p.message || "最終確認へ進めませんでした");
-  if (!sameDraft(draftCodes(p), expected)) throw new NoticeError("元のページの変更内容が画面と違うため、止めました。内容を確かめ直してください");
+  if (!sameDraft(draftCodes(p), expected)) throw new NoticeError("元のページの変更内容が画面と違うため、確認の画面で止めました(まだ申請されていません)。内容を確かめ直してください");
   if (p.stage === "confirm" && p.refs.toJudge) await toJudge(core);
 };
 export const toJudge = (core: Core) => press(core, ["confirm"], (r) => r.toJudge, "見込判定へ", true);

@@ -130,10 +130,15 @@ test("toFinalCheck: 確認へ進んで「見込判定へ」があれば続けて
 });
 
 test("toFinalCheck: 元のページの変更内容が画面と違えば、見込判定へは進まない", async () => {
+  // 選択の段階では同じでも、確認の段階で違えば確認で止まる
   const { core, pressed } = finalCheckCore(selectPage(), confirmPage([added]));
-  await expect(toFinalCheck(core, NONE)).rejects.toThrow("元のページの変更内容が画面と違う");
+  await expect(toFinalCheck(core, NONE)).rejects.toThrow("確認の画面で止めました");
   expect(pressed).toEqual(["funcForm:ToFinalCheck"]);
-  const ok = finalCheckCore(selectPage(), confirmPage([added]));
+  // 選択の段階で追加が違えば、最終確認へも押さない
+  const before = finalCheckCore(selectPage(), confirmPage([added]));
+  await expect(toFinalCheck(before.core, { added: ["0000000002"], removed: [] })).rejects.toThrow("元のページの変更内容が画面と違う");
+  expect(before.pressed).toEqual([]);
+  const ok = finalCheckCore(selectPage([added]), confirmPage([added]));
   await toFinalCheck(ok.core, { added: ["0000000002"], removed: [] });
   expect(ok.pressed).toEqual(["funcForm:ToFinalCheck", "funcForm:ToMkmHantei"]);
 });
