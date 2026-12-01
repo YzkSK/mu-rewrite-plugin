@@ -78,10 +78,11 @@ test("段階: 4 つの文でそれぞれ、どれも無ければ unknown(エラ�
   expect([err.stage, err.message]).toEqual(["unknown", "エラーです"]);
 });
 
-test("notice: ＜…＞ ごとの注意点と、transitionForm の「次へ」", () => {
+test("notice: ＜…＞ ごとの注意点(funcForm の外の文字は入れない)と、transitionForm の「次へ」", () => {
   const d = new DOMParser().parseFromString(
-    `<form id="transitionForm"><h2>1.履修登録の注意点</h2><p>＜人数制限について＞</p><p>抽選です。</p><p>締切に注意。</p><p>＜取消について＞　取消は不可です。</p>
-     <button type="button"><span>次へ</span></button></form>`,
+    `<form id="transitionForm"><button type="button"><span>次へ</span></button></form>
+     <form id="funcForm"><h2>1.履修登録の注意点</h2><p>＜人数制限について＞</p><p>抽選です。</p><p>締切に注意。</p><p>＜取消について＞　取消は不可です。</p></form>
+     <form id="footerForm"><p>Copyright</p></form>`,
     "text/html",
   );
   const p = parseRegistration(d);

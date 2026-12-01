@@ -125,7 +125,8 @@ function noMailBox(label: Element | undefined) {
 export function parseRegistration(doc: Document): RegistrationPage {
   const all = leaves(doc.body);
   const sentence = STAGE_SENTENCES.find(([s]) => all.some((e) => text(e).includes(s)));
-  const notice = parseNotice(all);
+  // 注意点は本文(funcForm)の中だけ。外にはフッターなど関係ない文字がある
+  const notice = parseNotice(leaves(doc.getElementById("funcForm") ?? doc.body));
   const stage: RegStage = sentence ? sentence[1] : notice.length ? "notice" : "unknown";
   const message = sentence ? text(all.find((e) => text(e).includes(sentence[0]))) : text(doc.querySelector(".ui-messages-error, .ui-messages-fatal, .ui-message-error"));
   const page = squash(doc.body.textContent);
