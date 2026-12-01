@@ -139,20 +139,28 @@ function linesOf(el: Element): string[] {
   return lines.map(squash).filter(Boolean);
 }
 
-/** 「＜見出し＞」ごとの注意点。見出しと本文が同じ行にあっても分ける */
+/** 節の名前の「1.」を「1. 」にそろえる */
+const sectionName = (e: Element) => text(e).replace(/^(\d+)\.\s*/, "$1. ");
+
+/** 節(span.kinou)ごとの「＜見出し＞」と本文。見出しと本文が同じ行にあっても分ける */
 function parseNotice(all: Element[]): RegistrationPage["notice"] {
   const start = all.findIndex((e) => text(e).includes("履修登録の注意点"));
-  const out: RegistrationPage["notice"] = [];
-  for (const e of start < 0 ? [] : all.slice(start + 1)) {
-    // 「次へ」の文字と、節の名前(「2.履修登録」)は本文ではない
-    if (e.closest("button") || e.classList.contains("kinou")) continue;
+  if (start < 0) return [];
+  const out: RegistrationPage["notice"] = [{ section: sectionName(all[start]!), items: [] }];
+  for (const e of all.slice(start + 1)) {
+    if (e.closest("button")) continue; // 「次へ」の文字
+    if (e.classList.contains("kinou")) {
+      out.push({ section: sectionName(e), items: [] });
+      continue;
+    }
+    const items = out.at(-1)!.items;
     for (const line of linesOf(e)) {
       const head = line.match(/^＜(.+?)＞\s*(.*)$/);
-      if (head) out.push({ title: head[1]!, body: head[2] ? [head[2]] : [] });
-      else out.at(-1)?.body.push(line);
+      if (head) items.push({ title: head[1]!, body: head[2] ? [head[2]] : [] });
+      else items.at(-1)?.body.push(line);
     }
   }
-  return out;
+  return out.filter((s) => s.items.length);
 }
 
 /** 「確認メールを配信しない」のチェックの枠。文字に一番近い、枠のある祖先から探す */

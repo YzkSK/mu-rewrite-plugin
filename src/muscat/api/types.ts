@@ -328,8 +328,8 @@ export type RegistrationPage = {
   totalCredits: string;
   /** 段階の一文(エラー文もここ) */
   message: string;
-  /** notice のときだけ */
-  notice: { title: string; body: string[] }[];
+  /** notice のときだけ。節(「1.履修登録の注意点」「2.履修登録」)ごとに「＜見出し＞」と本文 */
+  notice: { section: string; items: { title: string; body: string[] }[] }[];
   slots: RegSlot[];
   irregular: RegCourse[];
   irregularAddRef: string;

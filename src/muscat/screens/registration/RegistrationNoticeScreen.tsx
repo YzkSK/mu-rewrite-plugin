@@ -23,18 +23,20 @@ export function RegistrationNoticeScreen({ client, initial }: { client: MuscatCl
         <BusyOverlay busy={busy}>
           <div className="flex flex-col gap-3">
             <RegSteps step={1} />
-            <section className="rounded-[4px] border border-border bg-card">
-              <h2 className="m-0 border-b border-border bg-muted px-4 py-2.5 text-sm font-semibold">履修登録の注意点</h2>
-              <div className="flex flex-col px-4 pb-3 pt-1">
-                {page.notice.map((n) => (
-                  <div key={n.title}>
-                    {/* 人数制限は削除すると戻せないので赤で目立たせる */}
-                    <h3 className={`mb-0.5 mt-3.5 text-[13.5px] font-semibold ${n.title.includes("人数制限") ? "text-error" : ""}`}>{n.title}</h3>
-                    {n.body.map((line) => <p key={line} className="m-0 text-[13.5px] leading-[1.7]">{line}</p>)}
-                  </div>
-                ))}
-              </div>
-            </section>
+            {page.notice.map((s) => (
+              <section key={s.section} className="rounded-[4px] border border-border bg-card">
+                <h2 className="m-0 border-b border-border bg-muted px-4 py-2.5 text-sm font-semibold">{s.section}</h2>
+                <div className="flex flex-col px-4 pb-3 pt-1">
+                  {s.items.map((n) => (
+                    <div key={n.title}>
+                      {/* 人数制限は削除すると戻せないので赤で目立たせる */}
+                      <h3 className={`mb-0.5 mt-3.5 text-[13.5px] font-semibold ${n.title.includes("人数制限") ? "text-error" : ""}`}>{n.title}</h3>
+                      {n.body.map((line) => <p key={line} className="m-0 text-[13.5px] leading-[1.7]">{line}</p>)}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
             <div className="flex justify-end max-[767px]:*:h-11 max-[767px]:*:w-full">
               <Button disabled={!page.refs.next} onClick={() => void run((c) => c.press(page.refs.next), undefined, "次へ進めませんでした")}>
                 次へ:授業の選択<IconChevronRight size={16} aria-hidden="true" />

@@ -91,8 +91,8 @@ test("notice: ＜…＞ ごとの注意点(funcForm の外の文字は入れな�
   const p = parseRegistration(d);
   expect(p.stage).toBe("notice");
   expect(p.notice).toEqual([
-    { title: "人数制限について", body: ["抽選です。", "締切に注意。"] },
-    { title: "取消について", body: ["取消は不可です。"] },
+    { section: "1. 履修登録の注意点", items: [{ title: "人数制限について", body: ["抽選です。", "締切に注意。"] }] },
+    { section: "2. 履修登録", items: [{ title: "取消について", body: ["取消は不可です。"] }] },
   ]);
   expect(resolveRef(d, p.refs.next)?.textContent).toBe("次へ");
 });
