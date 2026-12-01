@@ -11,6 +11,8 @@ type Props = {
   /** ページの一文。status が error のときの理由として出す */
   message: string;
   busy: boolean;
+  /** 状態を読めない授業が元のページにあるとき、削除を止める */
+  blocked: boolean;
   /** シラバスの小窓を読んで閉じる。画面は動かない */
   readSyllabus: () => Promise<SyllabusDetail>;
   onRemove: () => void;
@@ -20,7 +22,7 @@ type Props = {
 type SyllabusState = Parameters<typeof SyllabusPane>[0]["state"];
 
 /** 授業 1 件の詳細。シラバスと、削除(追加予定なら追加の取り消し) */
-export function RegCourseDrawer({ course, message, busy, readSyllabus, onRemove, onClose }: Props) {
+export function RegCourseDrawer({ course, message, busy, blocked, readSyllabus, onRemove, onClose }: Props) {
   const [syl, setSyl] = useState<SyllabusState | null>(null);
   const run = useRef(0);
   // 連打や「戻る」のあとに、古い読み込みの結果で上書きしないよう連番で守る
@@ -41,7 +43,7 @@ export function RegCourseDrawer({ course, message, busy, readSyllabus, onRemove,
         syl ? null : (
           <div className="flex flex-col gap-2">
             <Button variant="secondary" disabled={busy || !course.syllabusRef} onClick={openSyllabus}>シラバスを見る</Button>
-            {course.removeRef && <Button variant="danger" disabled={busy} onClick={onRemove}>{course.status === "selected" ? "追加を取り消す" : "この授業を削除する"}</Button>}
+            {course.removeRef && <Button variant="danger" disabled={busy || blocked} onClick={onRemove}>{course.status === "selected" ? "追加を取り消す" : "この授業を削除する"}</Button>}
           </div>
         )
       }

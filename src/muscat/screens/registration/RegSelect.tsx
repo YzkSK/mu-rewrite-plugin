@@ -1,15 +1,17 @@
-import type { RegCourse, RegistrationPage } from "@/muscat/api/types";
+import type { RegChanges } from "@/muscat/api/registrationChanges";
+import type { RegAddTarget, RegCourse, RegistrationPage } from "@/muscat/api/types";
 import { Button } from "@/ui/Button";
 import { RegCard, RegMark } from "./RegCard";
 import { RegChangesList } from "./RegChangesList";
 import { RegGrid } from "./RegGrid";
-import type { RegChanges } from "./regChanges";
 
 type Props = {
   page: RegistrationPage;
   changes: RegChanges;
   busy: boolean;
-  onAdd: (addRef: string) => void;
+  /** 状態を読めない授業があるとき、追加・最終確認を止める */
+  blocked: boolean;
+  onAdd: (target: RegAddTarget) => void;
   onOpen: (course: RegCourse) => void;
   onReset: () => void;
   onFinalCheck: () => void;
@@ -27,7 +29,7 @@ function Legend() {
 }
 
 /** 授業の選択(stage select)。時間割・不定期科目・今回の変更 */
-export function RegSelect({ page, changes, busy, onAdd, onOpen, onReset, onFinalCheck }: Props) {
+export function RegSelect({ page, changes, busy, blocked, onAdd, onOpen, onReset, onFinalCheck }: Props) {
   const count = changes.added.length + changes.removed.length;
   return (
     <>
@@ -37,12 +39,12 @@ export function RegSelect({ page, changes, busy, onAdd, onOpen, onReset, onFinal
         {page.totalCredits && <span className="text-muted-foreground">履修中の合計 <b className="text-foreground">{page.totalCredits}</b> 単位</span>}
         <div className="ml-auto flex gap-2 max-[767px]:w-full max-[767px]:*:h-11 max-[767px]:*:flex-1">
           <Button variant="secondary" disabled={busy || !page.refs.reset} onClick={onReset}>変更をすべて取り消す</Button>
-          <Button disabled={busy || !page.refs.finalCheck} onClick={onFinalCheck}>{count ? `最終確認へ(変更 ${count} 件)` : "最終確認へ"}</Button>
+          <Button disabled={busy || blocked || !page.refs.finalCheck} onClick={onFinalCheck}>{count ? `最終確認へ(変更 ${count} 件)` : "最終確認へ"}</Button>
         </div>
       </div>
       <section className="rounded-[4px] border border-border bg-card">
         <Legend />
-        <RegGrid slots={page.slots} disabled={busy} onAdd={onAdd} onOpen={onOpen} />
+        <RegGrid slots={page.slots} disabled={busy} addDisabled={busy || blocked} onAdd={onAdd} onOpen={onOpen} />
         {(page.irregular.length > 0 || page.irregularAddRef) && (
           <div className="flex flex-col gap-2 border-t border-border px-3 py-2.5">
             <h2 className="m-0 text-[12.5px] font-bold">不定期科目</h2>
@@ -51,7 +53,7 @@ export function RegSelect({ page, changes, busy, onAdd, onOpen, onReset, onFinal
             </div>
             {page.irregularAddRef && (
               <div className="max-[767px]:*:h-11 max-[767px]:*:w-full">
-                <Button variant="secondary" disabled={busy} onClick={() => onAdd(page.irregularAddRef)}>+ 不定期科目を追加</Button>
+                <Button variant="secondary" disabled={busy || blocked} onClick={() => onAdd("irregular")}>+ 不定期科目を追加</Button>
               </div>
             )}
           </div>

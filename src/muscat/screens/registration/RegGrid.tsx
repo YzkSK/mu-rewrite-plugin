@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { RegCourse, RegSlot } from "@/muscat/api/types";
+import type { RegAddTarget, RegCourse, RegSlot } from "@/muscat/api/types";
 import { DAYS, START, todayOf } from "../timetable/period";
 import { RegCard } from "./RegCard";
 import { mergeSlots, type RegBlock } from "./mergeSlots";
@@ -19,12 +19,13 @@ function layout(blocks: RegBlock[]) {
   return { placed, lanes, first };
 }
 
-type Handlers = { slots: RegSlot[]; onAdd: (addRef: string) => void; onOpen: (course: RegCourse) => void; disabled: boolean };
+/** disabled はカード、addDisabled は「+」を押せなくする */
+type Handlers = { slots: RegSlot[]; onAdd: (target: RegAddTarget) => void; onOpen: (course: RegCourse) => void; disabled: boolean; addDisabled: boolean };
 
 const slotAt = (slots: RegSlot[], day: number, period: number) => slots.find((s) => s.day === day && s.period === period);
 const PLUS = "grid cursor-pointer place-items-center border-0 bg-transparent text-muted-foreground disabled:cursor-default";
 
-function Table({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: RegBlock[]; periods: number[] } & Handlers) {
+function Table({ blocks, periods, slots, onAdd, onOpen, disabled, addDisabled }: { blocks: RegBlock[]; periods: number[] } & Handlers) {
   const { placed, lanes, first } = layout(blocks);
   const rowOf = (p: number) => periods.indexOf(p) + 2; // 1 行目は曜日の見出し
   return (
@@ -56,14 +57,14 @@ function Table({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: Re
             if (!slot?.addRef) return <div key={`${p}${d}`} className={bg} style={at} />;
             // 空きコマはコマ全体が「追加」
             if (slot.courses.length === 0)
-              return <button key={`${p}${d}`} type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${bg} ${PLUS} text-lg`} style={at}>+</button>;
+              return <button key={`${p}${d}`} type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={addDisabled} onClick={() => onAdd({ day: slot.day, period: slot.period })} className={`${bg} ${PLUS} text-lg`} style={at}>+</button>;
             // 授業のあるコマは、カードの上に隅の「+」だけ重ねる(罫線まで重ねるとカードの途中に線が出た)。続きのコマは始まりのコマにだけ出す
             const continued = placed.some((b) => b.day === i && b.start < p && p <= b.end);
             return [
               <div key={`${p}${d}`} className={bg} style={at} />,
               !continued && (
                 <div key={`${p}${d}+`} className="pointer-events-none z-[2] flex justify-end p-0.5" style={at}>
-                  <button type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${PLUS} pointer-events-auto size-5 self-start rounded-[2px] bg-card/80`}>+</button>
+                  <button type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={addDisabled} onClick={() => onAdd({ day: slot.day, period: slot.period })} className={`${PLUS} pointer-events-auto size-5 self-start rounded-[2px] bg-card/80`}>+</button>
                 </div>
               ),
             ];
@@ -85,7 +86,7 @@ function Table({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: Re
 }
 
 /** 狭い画面は曜日のタブ + 時限ごとの一覧 */
-function DayList({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: RegBlock[]; periods: number[] } & Handlers) {
+function DayList({ blocks, periods, slots, onAdd, onOpen, disabled, addDisabled }: { blocks: RegBlock[]; periods: number[] } & Handlers) {
   // 自分で選ぶまでは今日の曜日(日曜は月曜)
   const [picked, setDay] = useState<number | null>(null);
   const day = picked ?? Math.max(0, DAYS.indexOf(todayOf(new Date()) ?? "月"));
@@ -122,7 +123,7 @@ function DayList({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: 
               <div className="flex flex-col gap-1.5">
                 {here.map((b) => <RegCard key={b.course.code + b.course.name} course={b.course} onClick={() => onOpen(b.course)} disabled={disabled} />)}
                 {addRef ? (
-                  <button type="button" aria-label={`${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(addRef)} className="h-11 cursor-pointer rounded-[4px] border border-dashed border-input bg-transparent text-lg text-muted-foreground disabled:cursor-default">+</button>
+                  <button type="button" aria-label={`${p}限に授業を追加`} disabled={addDisabled} onClick={() => onAdd({ day, period: p })} className="h-11 cursor-pointer rounded-[4px] border border-dashed border-input bg-transparent text-lg text-muted-foreground disabled:cursor-default">+</button>
                 ) : (
                   !here.length && <div className="h-9 rounded-[4px] border border-dashed border-input" />
                 )}

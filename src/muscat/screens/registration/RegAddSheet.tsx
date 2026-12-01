@@ -8,14 +8,14 @@ import { RegSheet } from "./RegSheet";
 type Props = {
   candidates: Pick<RegCandidates, "title" | "list">;
   busy: boolean;
-  /** boxRef → 入れたい状態 */
+  /** 授業コード → 入れたい状態 */
   onConfirm: (checked: Record<string, boolean>) => void;
   onCancel: () => void;
 };
 
 /** コマの候補をチェックで選ぶシート。チェック済み = 今そのコマにある授業 */
 export function RegAddSheet({ candidates, busy, onConfirm, onCancel }: Props) {
-  const [checked, setChecked] = useState(() => Object.fromEntries(candidates.list.map((r) => [r.boxRef, r.checked])));
+  const [checked, setChecked] = useState(() => Object.fromEntries(candidates.list.map((r) => [r.code, r.checked])));
   return (
     <RegSheet
       title={candidates.title || "授業を追加"}
@@ -32,7 +32,7 @@ export function RegAddSheet({ candidates, busy, onConfirm, onCancel }: Props) {
         {candidates.list.map((r) => (
           <li key={r.boxRef || r.code} className={`flex items-start gap-2 rounded-[4px] border border-border p-2.5 ${r.status === "locked" ? "bg-muted" : "bg-card"}`}>
             {/* 変更不可(鍵)の授業はチェックを変えられない(外すと削除、付けると追加になってしまう) */}
-            <Checkbox label={r.name} checked={checked[r.boxRef] ?? r.checked} disabled={busy || !r.boxRef || r.status === "locked"} onChange={(v) => setChecked((s) => ({ ...s, [r.boxRef]: v }))} />
+            <Checkbox label={r.name} checked={checked[r.code] ?? r.checked} disabled={busy || !r.boxRef || r.status === "locked"} onChange={(v) => setChecked((s) => ({ ...s, [r.code]: v }))} />
             <div className="flex min-w-0 flex-col gap-0.5 text-[11.5px] text-muted-foreground">
               <RegMark status={r.status} />
               <span>{[r.teacher, r.room, r.credits && `${r.credits} 単位`].filter(Boolean).join(" · ")}</span>

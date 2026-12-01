@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { MuscatClient } from "@/muscat/api/client";
-import type { RegCandidates, RegCourse, RegStage, RegistrationPage } from "@/muscat/api/types";
+import type { RegAddTarget, RegCandidates, RegCourse, RegStage, RegistrationPage } from "@/muscat/api/types";
 import { BusyOverlay } from "@/ui/BusyOverlay";
 import { ErrorCard } from "@/ui/ErrorCard";
 import { PageLoading } from "@/ui/PageLoading";
@@ -13,7 +13,7 @@ import { RegDone } from "./RegDone";
 import { RegSelect } from "./RegSelect";
 import { RegSteps } from "./RegSteps";
 import { RegSubmit } from "./RegSubmit";
-import { coursesOf, diffCourses, type RegChanges } from "./regChanges";
+import { coursesOf, diffCourses, draftOf, hasUnknownCourse, UNREADABLE_MESSAGE, type RegChanges } from "@/muscat/api/registrationChanges";
 
 const read = (c: MuscatClient) => c.registration.read();
 
@@ -44,14 +44,19 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
   const closeAfter = (ok: Promise<boolean>, close: () => void) => void ok.then((done) => done && close());
   const changes: RegChanges = page ? diffCourses(first.current, coursesOf(page)) : { added: [], removed: [] };
 
-  const openAdd = (addRef: string) => go(async () => setAdd(await reg.openAdd(addRef)), "追加の候補を開けませんでした");
-  const choose = (checked: Record<string, boolean>) => closeAfter(run(() => reg.choose(checked), undefined, "追加できませんでした"), () => setAdd(null));
+  // 元のページに状態を読めない授業があるときは、画面からの操作を止める(押す前に元のページでも確かめる)
+  const blocked = !!page && hasUnknownCourse(page);
+  // 画面が見せている変更内容。最終確認・提出のとき、元のページと同じか突き合わせるために渡す
+  const draft = draftOf(changes);
+
+  const openAdd = (target: RegAddTarget) => go(async () => setAdd(await reg.openAdd(target)), "追加の候補を開けませんでした");
+  const choose = (title: string, checked: Record<string, boolean>) => closeAfter(run(() => reg.choose(title, checked), undefined, "追加できませんでした"), () => setAdd(null));
   const cancelAdd = () => closeAfter(run(() => reg.cancelAdd(), undefined, "閉じられませんでした"), () => setAdd(null));
   const remove = (course: RegCourse) =>
     setAsk({
       message: course.status === "selected" ? "この授業の追加を取り消します" : "削除は提出するまで申請されません。人数制限の科目は削除すると戻せません",
       okLabel: course.status === "selected" ? "取り消す" : "削除する",
-      onOk: () => closeAfter(run(() => reg.remove(course.removeRef), undefined, "削除できませんでした"), () => setPicked(null)),
+      onOk: () => closeAfter(run(() => reg.remove(course), undefined, "削除できませんでした"), () => setPicked(null)),
     });
 
   return (
@@ -62,15 +67,17 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
         <BusyOverlay busy={busy}>
           <div className="flex flex-col gap-3">
             <RegSteps step={STEP[page.stage as keyof typeof STEP]} />
+            {blocked && page.stage !== "done" && <p role="alert" className="m-0 rounded-[4px] border border-error p-2.5 text-[13px] leading-[1.6]">{UNREADABLE_MESSAGE}</p>}
             {page.stage === "select" && (
               <RegSelect
                 page={page}
                 changes={changes}
                 busy={busy}
-                onAdd={(ref) => void openAdd(ref)}
+                blocked={blocked}
+                onAdd={(target) => void openAdd(target)}
                 onOpen={setPicked}
                 onReset={() => setAsk({ message: "今回の変更をすべて取り消します", okLabel: "取り消す", onOk: () => go(() => reg.reset(), "取り消せませんでした") })}
-                onFinalCheck={() => go(() => reg.toFinalCheck(), "最終確認へ進めませんでした")}
+                onFinalCheck={() => go(() => reg.toFinalCheck(draft), "最終確認へ進めませんでした")}
               />
             )}
             {(page.stage === "confirm" || page.stage === "judge") && (
@@ -78,11 +85,12 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
                 page={page}
                 changes={changes}
                 busy={busy}
+                blocked={blocked}
                 noMail={noMail}
                 onNoMail={setNoMail}
                 onBack={() => go(() => reg.back(), "戻れませんでした")}
                 onJudge={() => go(() => reg.toJudge(), "見込判定へ進めませんでした")}
-                onSubmit={() => setAsk({ message: "提出すると申請されます", okLabel: "提出する", onOk: () => go(() => reg.submit(noMail), "提出できませんでした") })}
+                onSubmit={() => setAsk({ message: "提出すると申請されます", okLabel: "提出する", onOk: () => go(() => reg.submit(noMail, draft), "提出できませんでした") })}
               />
             )}
             {page.stage === "done" && (
@@ -96,12 +104,13 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
           course={picked}
           message={page.message}
           busy={busy}
+          blocked={blocked}
           onClose={() => setPicked(null)}
           readSyllabus={() => reg.syllabus(picked.syllabusRef)}
           onRemove={() => remove(picked)}
         />
       )}
-      {add && <RegAddSheet candidates={add} busy={busy} onConfirm={choose} onCancel={cancelAdd} />}
+      {add && <RegAddSheet candidates={add} busy={busy} onConfirm={(checked) => choose(add.title, checked)} onCancel={cancelAdd} />}
       {ask && (
         <RegConfirm
           message={ask.message}

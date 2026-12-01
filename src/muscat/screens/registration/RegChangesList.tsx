@@ -1,4 +1,4 @@
-import type { RegChanges } from "./regChanges";
+import type { RegChanges } from "@/muscat/api/registrationChanges";
 
 const TAG = "rounded-[2px] px-1.5 text-[11px] font-bold leading-[18px]";
 

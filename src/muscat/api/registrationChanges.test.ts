@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { RegCourse } from "@/muscat/api/types";
-import { diffCourses } from "./regChanges";
+import type { RegCourse, RegistrationPage } from "@/muscat/api/types";
+import { diffCourses, draftCodes } from "./registrationChanges";
 
 const c = (name: string, status: RegCourse["status"]): RegCourse => ({ name, teacher: "", room: "", code: name, credits: "", signs: [], status, syllabusRef: "", removeRef: "" });
 
@@ -21,4 +21,9 @@ test("最初から追加予定だった授業が消えても削除には出さ�
 test("保存した下書き: pending は追加、removing は削除(最初の読みと同じでも出す)", () => {
   const now = [c("A", "removing"), c("B", "pending")];
   expect(diffCourses(now, now)).toEqual({ added: [c("B", "pending")], removed: [c("A", "removing")] });
+});
+
+test("draftCodes: 追加(selected・pending)と削除(removing)の授業コードをコード順で返す", () => {
+  const slots = [{ day: 0, period: 1, addRef: "", courses: [c("B", "selected"), c("A", "pending"), c("D", "removing"), c("C", "registered")] }];
+  expect(draftCodes({ slots, irregular: [] } as unknown as RegistrationPage)).toEqual({ added: ["A", "B"], removed: ["D"] });
 });

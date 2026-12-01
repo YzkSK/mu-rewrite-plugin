@@ -109,14 +109,14 @@ test("空きコマを押すと openAdd、候補をチェックして「確定」
     { name: "候補乙", teacher: "", room: "", code: "o", credits: "2.0", checked: false, status: "registered" as const, boxRef: "#box2" },
   ];
   const m = await mount(operable(), {
-    openAdd: async (ref) => (calls.push(["open", ref]), { title: "月曜1限", list }),
-    choose: async (map) => void calls.push(["choose", map]),
+    openAdd: async (target) => (calls.push(["open", target]), { title: "月曜1限", list }),
+    choose: async (title, map) => void calls.push(["choose", title, map]),
   });
   await m.click("月曜 1限に授業を追加");
-  expect(calls).toEqual([["open", "#add-empty"]]);
+  expect(calls).toEqual([["open", { day: 0, period: 1 }]]);
   expect(document.body.textContent).toContain("候補乙");
   await m.click("確定");
-  expect(calls[1]).toEqual(["choose", { "#box1": true, "#box2": false }]);
+  expect(calls[1]).toEqual(["choose", "月曜1限", { k: true, o: false }]);
   m.unmount();
 });
 
@@ -133,11 +133,11 @@ test("追加のシートで、変更不可(鍵)の候補はチェックを変え
   m.unmount();
 });
 
-test("授業のあるコマも addRef があれば追加できる", async () => {
+test("授業のあるコマも addRef があれば追加できる(コマで頼む)", async () => {
   const calls: unknown[] = [];
-  const m = await mount(operable(), { openAdd: async (ref) => (calls.push(ref), { title: "", list: [] }) });
+  const m = await mount(operable(), { openAdd: async (target) => (calls.push(target), { title: "", list: [] }) });
   await m.click("火曜 1限に授業を追加");
-  expect(calls).toEqual(["#add-full"]);
+  expect(calls).toEqual([{ day: 1, period: 1 }]);
   m.unmount();
 });
 
@@ -151,7 +151,7 @@ test("カードを押すと引き出し。error なら赤枠で message", async 
 
 test("削除は確認の小窓を挟み、OK で remove、キャンセルで呼ばない", async () => {
   const removed: string[] = [];
-  const m = await mount(operable(), { remove: async (ref) => void removed.push(ref) });
+  const m = await mount(operable(), { remove: async (course) => void removed.push(course.code) });
   await m.click("登録済科目");
   await m.click("この授業を削除する");
   expect(removed).toEqual([]);
@@ -160,7 +160,7 @@ test("削除は確認の小窓を挟み、OK で remove、キャンセルで呼�
   expect(removed).toEqual([]);
   await m.click("この授業を削除する");
   await m.click("削除する"); // 確認の間は引き出しを隠すので、小窓の「削除する」だけが残る
-  expect(removed).toEqual(["#rm"]);
+  expect(removed).toEqual(["code-登録済科目"]);
   m.unmount();
 });
 
@@ -198,6 +198,28 @@ test("select: 変更をすべて取り消す(確認つき)と最終確認へ(変
   await m.click("取り消す", 1);
   await m.click("最終確認へ");
   expect(calls).toEqual(["reset", "final"]);
+  m.unmount();
+});
+
+test("最終確認へ・提出には、画面が見せた変更内容(授業コード)を渡す", async () => {
+  const calls: unknown[] = [];
+  const slots = [{ day: 0, period: 1, courses: [course("追加科目", "selected"), course("消す科目", "removing")], addRef: "" }];
+  const m = await mount(operable({ slots }), { toFinalCheck: async (d) => void calls.push(d) });
+  await m.click("最終確認へ");
+  const judge = await mount(operable({ stage: "judge", slots }), { submit: async (noMail, d) => void calls.push([noMail, d]) });
+  await judge.click("提出する");
+  await judge.click("提出する", 1);
+  const draft = { added: ["code-追加科目"], removed: ["code-消す科目"] };
+  expect(calls).toEqual([draft, [false, draft]]);
+  m.unmount();
+  judge.unmount();
+});
+
+test("状態を読めない授業があれば、注意を出して追加・最終確認を押せなくする", async () => {
+  const m = await mount(operable({ slots: [{ day: 0, period: 1, courses: [course("謎の科目", "unknown")], addRef: "#add" }] }));
+  expect(m.el.textContent).toContain("状態を読み取れない授業があるため、操作を止めました");
+  expect(m.buttons("最終確認へ")[0]!.hasAttribute("disabled")).toBe(true);
+  expect(m.buttons("月曜 1限に授業を追加")[0]!.hasAttribute("disabled")).toBe(true);
   m.unmount();
 });
 
