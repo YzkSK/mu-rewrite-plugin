@@ -40,7 +40,7 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
             {page.termCredits && <span className="text-muted-foreground">この学期 <b className="text-foreground">{page.termCredits}</b> 単位</span>}
             {page.totalCredits && <span className="text-muted-foreground">履修中の合計 <b className="text-foreground">{page.totalCredits}</b> 単位</span>}
           </div>
-          <p className="m-0 text-xs text-muted-foreground">追加・削除・申請は、いまは『元の画面で開く』から行ってください</p>
+          <p className="m-0 text-xs text-muted-foreground">追加・削除・申請は、いまは「元の画面で開く」から行ってください</p>
           <section className="rounded-[4px] border border-border bg-card">
             <Legend />
             <RegGrid slots={page.slots} />

@@ -55,7 +55,7 @@ test("凡例は表の上、不定期科目は表の下", () => {
   expect(html.indexOf("提出すると追加")).toBeLessThan(html.indexOf("登録済科目"));
   expect(html.indexOf("不定期科目")).toBeGreaterThan(html.indexOf("登録済科目"));
   expect(html).toContain("不定期の科目");
-  expect(html).toContain("追加・削除・申請は、いまは『元の画面で開く』から行ってください");
+  expect(html).toContain("追加・削除・申請は、いまは「元の画面で開く」から行ってください");
 });
 
 test("学期と単位", () => {
