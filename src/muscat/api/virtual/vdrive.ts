@@ -289,6 +289,7 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
   /** 行を選んだ・外したときの表の behavior を送る。無い表(個人設定のメールアドレスなど)は通信しない */
   async function rowBehavior(table: Element, event: string, name: string, key: string) {
     const cfg = behaviorOf(scanWidgets(doc), table.id, event);
+    devClick(table, cfg ? `行の ${event}` : `行の ${event}(behavior なし)`);
     if (cfg) await sendAb(cfg, table, { params: [[name, key]] });
   }
 
@@ -344,16 +345,18 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
           r.classList.toggle("ui-state-highlight", r === row);
           r.setAttribute("aria-selected", String(r === row));
         }
-        return rowBehavior(table, "rowSelectRadio", `${table.id}_instantSelection`, key);
+        return rowBehavior(table, "rowSelectRadio", `${table.id}_instantSelectedRowKey`, key);
       }
       const keys = hiddenValue(doc, name).split(",").filter((k) => k && k !== key);
       const on = box ? !box.checked : !hiddenValue(doc, name).split(",").includes(key); // 枠の今の状態から切り替え、隠し項目をそれに合わせる
       setHidden(doc, name, (on ? [...keys, key] : keys).join(","));
       if (box) setCheck(box, on);
+      // input の無い枠(履修登録の追加の小窓)は、読み取りが見る枠の見た目だけ合わせる
+      else row.querySelector("td.ui-selection-column .ui-chkbox-box")?.classList.toggle("ui-state-active", on);
       row.classList.toggle("ui-state-highlight", on);
       row.setAttribute("aria-selected", String(on));
-      // PrimeFaces は外すとき _instantUnselection に行の鍵を入れる
-      return rowBehavior(table, on ? "rowSelectCheckbox" : "rowUnselectCheckbox", `${table.id}_${on ? "instantSelection" : "instantUnselection"}`, key);
+      // 行の鍵の項目名は実機の記録どおり(_instantSelectedRowKey / _instantUnselectedRowKey)。違う名前だとサーバーが受け付けない
+      return rowBehavior(table, on ? "rowSelectCheckbox" : "rowUnselectCheckbox", `${table.id}_${on ? "instantSelectedRowKey" : "instantUnselectedRowKey"}`, key);
     }
     // f) 枠・ボタンの下の input を切り替える
     const input = inputOf(el);

@@ -289,11 +289,11 @@ test("DataTable の行選択に behavior がある表: 選ぶ・外すで rowSel
   const click = (id: string) => vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById(id)!) }], io);
   await click("box2026|1");
   expect(sent[0]!.body.get("jakarta.faces.behavior.event")).toBe("rowSelectCheckbox");
-  expect(sent[0]!.body.get(`${T}_instantSelection`)).toBe("2026|1");
+  expect(sent[0]!.body.get(`${T}_instantSelectedRowKey`)).toBe("2026|1"); // 実機の記録どおりの名前
   expect(sent[0]!.body.get(`${T}_selection`)).toBe("2026|1");
   await click("box2026|1");
   expect(sent[1]!.body.get("jakarta.faces.behavior.event")).toBe("rowUnselectCheckbox");
-  expect(sent[1]!.body.get(`${T}_instantUnselection`)).toBe("2026|1");
+  expect(sent[1]!.body.get(`${T}_instantUnselectedRowKey`)).toBe("2026|1");
   await click("funcForm:ok");
   expect(sent).toHaveLength(4);
   expect(sent[3]!.body.get("jakarta.faces.source")).toBe("dlgX");
