@@ -321,6 +321,10 @@ test("応答でタブの入れ物が差し替わり、開いているタブが�
   const b = sent[1]!.body;
   expect([b.get("jakarta.faces.source"), b.get("jakarta.faces.behavior.event")]).toEqual([TB, "tabChange"]);
   expect([b.get(`${TB}_contentLoad`), b.get(`${TB}_newTab`), b.get(`${TB}_tabindex`)]).toEqual(["true", "p1", "1"]);
+  // あとの操作でまた空になったら、もう一度取る(取り終えたら忘れる)
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], io);
+  expect(sent).toHaveLength(4);
+  expect(sent[3]!.body.get(`${TB}_contentLoad`)).toBe("true");
 });
 
 test("開いているタブに中身があれば、応答のあとに取りに行かない", async () => {

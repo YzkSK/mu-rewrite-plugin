@@ -189,8 +189,19 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
     await loadEmptyTabs();
   }
 
-  /** 中身を後から読むタブ(dynamic)を読み直した分。同じタブを何度も取りに行かない */
-  const loadedTabs = new Set<string>();
+  /**
+   * 中身を取りに行っている最中のタブ。その応答が空でも、同じタブをまた取りに行かない(取りに行き続けない)ため。
+   * 取り終えたら外す(あとの操作でまた空になったら、もう一度取る)
+   */
+  const loadingTabs = new Set<string>();
+  async function loadingTab(key: string, load: () => Promise<void>) {
+    loadingTabs.add(key);
+    try {
+      await load();
+    } finally {
+      loadingTabs.delete(key);
+    }
+  }
 
   /**
    * 応答でタブの入れ物が差し替わり、開いているタブの中身が空になったら、元の PrimeFaces と同じく中身を取りに行く
@@ -206,11 +217,10 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
       const index = Number(hiddenValue(doc, `${w.id}_activeIndex`)) || 0;
       const panel = [...box.querySelectorAll(".ui-tabs-panel")].filter((p) => p.closest(".ui-tabs") === box)[index];
       const key = `${w.id}#${index}`;
-      if (!panel || panel.children.length || loadedTabs.has(key)) continue;
-      loadedTabs.add(key);
+      if (!panel || panel.children.length || loadingTabs.has(key)) continue;
       const params: [string, string][] = [[`${w.id}_contentLoad`, "true"], [`${w.id}_newTab`, panel.id], [`${w.id}_tabindex`, String(index)]];
       const change = behaviorOf(widgets, w.id, "tabChange");
-      await (change ? sendAb(change, box, { params }) : sendAb({ s: w.id, f: form.id, p: w.id, u: w.id }, box, { ignoreAutoUpdate: true, sourceFirst: true, params }));
+      await loadingTab(key, () => (change ? sendAb(change, box, { params }) : sendAb({ s: w.id, f: form.id, p: w.id, u: w.id }, box, { ignoreAutoUpdate: true, sourceFirst: true, params })));
     }
   }
 
@@ -258,15 +268,16 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
     const w = widgets.get(box.id);
     const empty = !doc.getElementById(panelId)?.children.length;
     activate(doc, box.id, index); // 本文を組み立てる前に activeIndex を新しいタブにする
-    loadedTabs.add(`${box.id}#${index}`); // 押して取りに行くので、応答のあとの loadEmptyTabs でもう一度取らない
     const params: [string, string][] = [[`${box.id}_newTab`, panelId], [`${box.id}_tabindex`, String(index)]];
     const change = behaviorOf(widgets, box.id, "tabChange");
-    if (change) return sendAb(change, box, { params });
+    // 押して取りに行く間は、応答のあとの loadEmptyTabs で同じタブをもう一度取らない
+    const key = `${box.id}#${index}`;
+    if (change) return loadingTab(key, () => sendAb(change, box, { params }));
     // 動的なタブの中身はまだ無いので取る。中身があれば見た目の切り替えだけ(通信なし)
     if (empty && (w ? w.cfg.dynamic === true : true)) {
       const form = box.closest("form");
       if (!form) throw new Error("フォームが見つかりません");
-      await sendAb({ s: box.id, f: form.id, p: box.id, u: box.id }, box, { ignoreAutoUpdate: true, sourceFirst: true, params: [[`${box.id}_contentLoad`, "true"], ...params] });
+      await loadingTab(key, () => sendAb({ s: box.id, f: form.id, p: box.id, u: box.id }, box, { ignoreAutoUpdate: true, sourceFirst: true, params: [[`${box.id}_contentLoad`, "true"], ...params] }));
     }
   }
 
