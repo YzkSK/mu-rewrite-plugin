@@ -4,10 +4,11 @@ import { ErrorNotice } from "@/ui/ErrorNotice";
 import { PageLoading } from "@/ui/PageLoading";
 import { ErrorToast } from "@/ui/Toast";
 import { LoginRequiredError } from "./api";
-import { loadCourses, placeCourses, termOfMonth, type MyCourse } from "./courses";
+import { loadCourses, placeCourses, type MyCourse } from "./courses";
 import { readSlot, termLabel } from "./course";
 import { codeOf, slotLabel, useSlots, useSlotsMissToast, type SlotMap } from "./muscatSlots";
 import { Box, Note, Row } from "./parts";
+import { useTerm } from "./term";
 
 const DAYS = ["月", "火", "水", "木", "金", "土"];
 
@@ -53,7 +54,9 @@ export function CoursesScreen({ initial, now = new Date(), initialSlots }: Props
   const [courses, setCourses] = useState<MyCourse[] | null>(initial ?? null);
   const [failed, setFailed] = useState(false);
   const [day, setDay] = useState(now.getDay() || 1); // 日曜は月
-  const [term, setTerm] = useState(termOfMonth(now.getMonth() + 1));
+  const [picked, setTerm] = useState<number | null>(null); // 利用者が押した学期(あれば MUSCAT からの学期より優先)
+  const detected = useTerm(now, initial !== undefined || initialSlots !== undefined); // 初期値つきはテスト用なので待たない
+  const term = picked ?? detected;
   const load = useCallback(() => {
     setCourses(null);
     setFailed(false);
@@ -62,7 +65,7 @@ export function CoursesScreen({ initial, now = new Date(), initialSlots }: Props
   useEffect(() => { if (!initial) load(); }, [initial, load]);
 
   if (failed) return <div className="p-4"><ErrorNotice title="読み込めませんでした" message="コースの一覧を取得できませんでした。" onRetry={load} /></div>;
-  if (!courses) return <PageLoading title="マイコース" />;
+  if (!courses || term === null) return <PageLoading title="マイコース" />;
 
   const p = placeCourses(courses, term, slots);
   const dayRows = [1, 2, 3, 4, 5, 6, 7].flatMap((period) =>

@@ -1,6 +1,7 @@
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import type { MuscatClient } from "@/muscat/api/client";
+import type { Attendance } from "@/muscat/api/types";
 import { Button } from "@/ui/Button";
 import { BusyOverlay } from "@/ui/BusyOverlay";
 import { ErrorNotice } from "@/ui/ErrorNotice";
@@ -10,7 +11,7 @@ import { errorMessage } from "../errorMessage";
 import { CourseDrawer } from "../course/CourseDrawer";
 import type { CourseKey } from "../course/useCourse";
 import { TimetableGrid } from "./TimetableGrid";
-import { currentYearTerm, periodOf, todayOf } from "./period";
+import { currentTermFrom, currentYearTerm, periodOf, todayOf } from "./period";
 import { useTimetable, type TimetableState } from "./useTimetable";
 
 type Props = { client: MuscatClient; doc: Document; year: number; term?: number; now?: Date; initial?: TimetableState };
@@ -24,11 +25,22 @@ export function TimetableScreen({ client, doc, year, term: term0, now: now0, ini
     return () => clearInterval(id);
   }, [now0]);
   const now = now0 ?? clock;
-  const cur = currentYearTerm(now);
   // 自分で選ぶまでは今の学期に付いていく(開いたまま学期の境目を越えても)
   const [picked, setTerm] = useState<number | null>(term0 ?? null);
   const [course, setCourse] = useState<CourseKey | null>(null);
   const { status, timetable, error, blocked = [], setYear, retry } = useTimetable(client, year, initial);
+  // サーバーの今の学期。通信は直列なので時間割の後に呼び、取れなければ月の近似のまま
+  const [attendance, setAttendance] = useState<Attendance | null>(null);
+  const [termSettled, setTermSettled] = useState(false); // 決まる前に描くと、月の近似の学期から切り替わるのが見える
+  useEffect(() => {
+    let alive = true;
+    client
+      .getAttendance()
+      .then((a) => alive && setAttendance(a), () => {})
+      .finally(() => alive && setTermSettled(true));
+    return () => { alive = false; };
+  }, [client]);
+  const cur = (attendance && currentTermFrom(attendance, now)) ?? currentYearTerm(now);
   const moving = status === "loading";
   const [dir, setDir] = useState<-1 | 1 | 0>(0); // どちらのボタンを押したか(スピナーを出す側)。初回読み込みはどちらでもない
   const go = (d: -1 | 1) => {
@@ -36,7 +48,7 @@ export function TimetableScreen({ client, doc, year, term: term0, now: now0, ini
     setYear(shownYear + d);
   };
   const shownYear = timetable?.year ?? year;
-  const term = picked ?? (shownYear === cur.year ? cur.term : 1);
+  const term = picked ?? (!termSettled ? null : shownYear === cur.year ? cur.term : 1);
   const noPrev = blocked.includes(shownYear - 1);
   const noNext = blocked.includes(shownYear + 1);
   const t = timetable?.terms.find((x) => x.term === term);
@@ -78,7 +90,7 @@ export function TimetableScreen({ client, doc, year, term: term0, now: now0, ini
       {status === "error" && <ErrorNotice title="時間割を読み込めませんでした" message={error ?? ""} onRetry={retry} />}
       {(status !== "error" || timetable) && ( // 読み直しに失敗しても、前の時間割は残す
         <BusyOverlay busy={moving && !!timetable}>
-          {status === "loading" && !timetable ? (
+          {(status === "loading" && !timetable) || (!termSettled && picked === null) ? (
             <PageLoading />
           ) : (
             <TimetableGrid

@@ -14,6 +14,7 @@ import { showBackButton } from "@/ui/backButton";
 import { closeNative, openNative } from "./shell/native";
 import { installPreHide, preEpoch, releasePreHide } from "./shell/pre";
 import { mountShell, unmountShell } from "./shell/screenHost";
+import { serveSlotsInTab } from "./slotsInTab";
 
 const FAIL_SAFE_MS = 20_000;
 
@@ -59,7 +60,11 @@ if (mode === "app") {
       storage: sessionStorage,
       pathname: location.pathname,
       replace: (url) => location.replace(url),
-      createClient: (doc) => createMuscatClient({ fetch: window.fetch.bind(window), doc, ids: readMenuIds(doc) }),
+      createClient: (doc) => {
+        const client = createMuscatClient({ fetch: window.fetch.bind(window), doc, ids: readMenuIds(doc) });
+        serveSlotsInTab(client);
+        return client;
+      },
       mount: (client, onScreen) => {
         mark("mount");
         mountShell(

@@ -152,12 +152,39 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
+// 時間割の応答のメニューから出席確認を開く(今の学期を出すため)。MUSCAT の POST は直前の応答の menuForm の action に送る。
+// 取れなくても時間割は返したいので、失敗は undefined
+async function muscatAttendance(timetableHtml, timetableUrl, post) {
+  try {
+    const menu = formOf(timetableHtml, "menuForm");
+    const id = menuIdOf(timetableHtml, "出席確認");
+    if (!menu || !id) return undefined;
+    const res = await post(new URL(menu.action, timetableUrl).href, menu.fields, [
+      ["rx.sync.source", "menuForm:mainMenu"], ["menuForm:mainMenu", "menuForm:mainMenu"], ["menuForm:mainMenu_menuid", id],
+    ]);
+    return res.ok ? await res.text() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// 前面の MUSCAT タブの content script に時間割と学期を読んでもらう。返事が無い・エラーなら undefined
+async function slotsInTab(tabId) {
+  try {
+    const r = await chrome.tabs.sendMessage(tabId, { type: "mu-muscat-slots-in-tab" });
+    return r && r.timetable ? r : undefined;
+  } catch {
+    return undefined; // content script がまだ居ない、ログイン画面など
+  }
+}
+
 // MUSCAT の時間割の HTML を fetch だけで取る(中継ページ → autoLogin → メニューの「学生時間割表」)。
 // サーバー側の「今の画面」が変わるが、裏の MUSCAT のタブはずれた応答を見て入り直すので取る。
-// 前面のタブは入力の途中かもしれない(入り直すと入力が消える)ので、そのときだけ取らない
+// 前面のタブは入力の途中かもしれない(入り直すと入力が消える)ので裏からは取らず、そのタブ自身に読んでもらう
 async function muscatTimetable() {
   try {
-    if ((await chrome.tabs.query({ url: MUSCAT + "*", active: true })).length) return { busy: true };
+    const [front] = await chrome.tabs.query({ url: MUSCAT + "*", active: true });
+    if (front) return (await slotsInTab(front.id)) ?? { busy: true };
     const post = (url, fields, extra) => {
       const body = new URLSearchParams(fields);
       for (const [k, v] of extra) body.set(k, v);
@@ -185,7 +212,8 @@ async function muscatTimetable() {
       ["rx.sync.source", "menuForm:mainMenu"], ["menuForm:mainMenu", "menuForm:mainMenu"], ["menuForm:mainMenu_menuid", id],
     ]);
     if (!res.ok) return { error: "timetable " + res.status };
-    return { html: await res.text() };
+    const html = await res.text();
+    return { html, attendanceHtml: await muscatAttendance(html, res.url, post) };
   } catch (e) {
     return { error: e.message };
   }
