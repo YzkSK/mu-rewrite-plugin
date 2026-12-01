@@ -78,15 +78,20 @@ function tableRows(table: Element | null | undefined) {
   });
 }
 
+/** セルの文字から、ボタン・script・隠れた要素(と drop)を除いたもの。教室のセルには部品(.ui-dataview とボタン)が入っていて「ui-button」が混ざる(実機で確認) */
+function shownText(el: Element | undefined, drop = "") {
+  const copy = el?.cloneNode(true) as Element | undefined;
+  copy?.querySelectorAll(`script, style, button, [hidden], .ui-helper-hidden, .ui-helper-hidden-accessible, [style*="display:none"], [style*="display: none"]${drop && `, ${drop}`}`).forEach((n) => n.remove());
+  return text(copy);
+}
+
 /** 授業科目・教員・教室・単位の列。授業科目のセルは「コード 科目名」+ 札 + シラバスのボタン */
 function courseCells(cell: (label: string) => Element | undefined) {
-  const title = cell("授業科目")?.cloneNode(true) as Element | undefined;
-  title?.querySelectorAll(".sign, button").forEach((n) => n.remove()); // 札とボタンの文字は科目名ではない
-  const m = text(title).match(/^(?:(\d{10})\s*)?(.*)$/);
+  const m = shownText(cell("授業科目"), ".sign").match(/^(?:(\d{10})\s*)?(.*)$/); // 札の文字は科目名ではない
   return {
     name: m?.[2] ?? "",
     teacher: text(cell("教員")),
-    room: roomOf(text(cell("教室")), text(cell("キャンパス"))),
+    room: roomOf(shownText(cell("教室")), shownText(cell("キャンパス"))),
     code: m?.[1] ?? "",
     credits: numberIn(text(cell("単位"))),
   };

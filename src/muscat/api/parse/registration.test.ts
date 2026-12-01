@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { resolveRef } from "../driver/locator";
-import { parseRegistration } from "./registration";
+import { parseRegCandidates, parseRegistration } from "./registration";
 
 // 教室の欄は実機どおり span 3 つ(教室・「／」・キャンパス)
 const card = (cls: string, name: string, code = "0000000001", room = "有明５－４０１") =>
@@ -67,6 +67,13 @@ test("不定期科目: 科目名・教員・削除と追加の ref(時間割の�
   expect(p.irregular[0]!.removeRef).not.toBe("");
   expect(p.irregular[1]).toMatchObject({ name: "英語基礎", status: "locked", removeRef: "" }); // 削除の無い行は変更不可
   expect(resolveRef(d, p.irregularAddRef)?.id).toBe("funcForm:tabArea:gakkiT02:0:j_id_fk");
+});
+
+test("候補・不定期の教室: 教室の列に入った部品のボタン・script の文字を読まない", () => {
+  const room = `<td class="colOtherName1"><div class="ui-dataview innerList ui-dataview-list"><div class="ui-dataview-header"><button type="button"><span class="ui-button-text">ui-button</span></button></div><div class="ui-dataview-content">未使用<script>PrimeFaces.cw("DataView","x",{});</script></div></div></td>`;
+  const dialog = `<div id="kmd00403:dialog" aria-hidden="false"><div class="ui-datatable" id="kmd00403:ch:jugyoList"><table><thead><tr><th></th><th>授業科目</th><th>教員</th><th>教室</th><th>キャンパス</th></tr></thead>
+    <tbody><tr data-rk="2026|1"><td class="ui-selection-column"><div class="ui-chkbox-box"></div></td><td>0000000009 集中講義</td><td>教員B</td>${room}<td>オンライン</td></tr></tbody></table></div></div>`;
+  expect(parseRegCandidates(page(dialog))!.list[0]!.room).toBe("オンライン");
 });
 
 test("段階: 4 つの文でそれぞれ、どれも無ければ unknown(エラー文は message)", () => {

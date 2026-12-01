@@ -23,7 +23,7 @@ export function RegCourseDrawer({ course, message, busy, onSyllabus, onRemove, o
       footer={
         <div className="flex flex-col gap-2">
           <Button variant="secondary" disabled={busy || !course.syllabusRef} onClick={onSyllabus}>シラバスを見る</Button>
-          {course.removeRef && <Button variant="secondary" disabled={busy} onClick={onRemove}>{course.status === "selected" ? "追加を取り消す" : "この授業を削除する"}</Button>}
+          {course.removeRef && <Button variant="danger" disabled={busy} onClick={onRemove}>{course.status === "selected" ? "追加を取り消す" : "この授業を削除する"}</Button>}
         </div>
       }
     >

@@ -5,7 +5,8 @@ import { Spin } from "./Spin";
 type Props = {
   children: ReactNode;
   onClick?: () => void;
-  variant?: "primary" | "secondary" | "ghost";
+  /** danger: 危険な操作。白地・赤の文字と枠 */
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   disabled?: boolean;
   /** 押した直後の処理中。丸いアイコンに変わり、押せなくなる(文字は透明で残すので幅は動かない) */
   loading?: boolean;
@@ -15,7 +16,7 @@ type Props = {
 
 export function Button({ children, onClick, variant = "primary", disabled, loading, label }: Props) {
   return (
-    <StarwindButton variant={variant} size="sm" onClick={onClick} disabled={disabled || loading} className="relative" aria-busy={loading || undefined} aria-label={label}>
+    <StarwindButton variant={variant === "danger" ? "outline" : variant} size="sm" onClick={onClick} disabled={disabled || loading} className={variant === "danger" ? "relative border-error text-error hover:text-error" : "relative"} aria-busy={loading || undefined} aria-label={label}>
       {loading ? (
         <>
           <span className="invisible">{children}</span>
