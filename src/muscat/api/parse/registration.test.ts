@@ -14,7 +14,7 @@ const grid = (rows: string[]) =>
 
 const page = (body: string, stageSentence = "履修する授業を選択してください") =>
   new DOMParser().parseFromString(
-    `<form id="funcForm"><p>${stageSentence}</p><h3>2026年度 4学期</h3><div class="alignRight">4学期合計単位 16.0</div><p>履修中単位数合計 20.0</p>${body}
+    `<form id="funcForm"><p>${stageSentence}</p><h3>2026年度 4学期</h3><div class="alignRight">4学期合計単位 16.0</div><span>履修中単位数合計 20.0</span><span>2026年度</span>${body}
      <button type="button" id="funcForm:ToFinalCheck">最終確認へ</button><button type="button" id="funcForm:j_id_5f">操作リセットする</button></form>`,
     "text/html",
   );

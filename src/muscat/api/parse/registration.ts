@@ -148,8 +148,9 @@ export function parseRegistration(doc: Document): RegistrationPage {
   return {
     stage,
     term: page.match(/\d{4}年度\s*\d+学期/)?.[0] ?? "",
-    termCredits: page.match(/合計単位\s*([\d.]+)/)?.[1] ?? "",
-    totalCredits: page.match(/履修中単位数合計\s*([\d.]+)/)?.[1] ?? "",
+    // 単位は小数 1 桁。元のページは「20.0」のすぐ後ろに「2026年度」が続くので、桁で切らないと年度までつながる(実機で確認)
+    termCredits: page.match(/合計単位\s*(\d+(?:\.\d)?)/)?.[1] ?? "",
+    totalCredits: page.match(/履修中単位数合計\s*(\d+(?:\.\d)?)/)?.[1] ?? "",
     message,
     notice,
     slots: parseSlots(doc),
