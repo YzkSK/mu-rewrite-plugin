@@ -45,7 +45,8 @@ export const openAdd = (core: Core, addRef: string): Promise<Pick<RegCandidates,
 export const chooseCandidates = (core: Core, checked: Record<string, boolean>): Promise<void> =>
   core.runLive(async (live) => {
     const c = need(parseRegCandidates(live.doc), "追加の小窓");
-    const flips = c.list.filter((r) => r.boxRef && (checked[r.boxRef] ?? r.checked) !== r.checked).map((r) => click(r.boxRef));
+    // 変更不可(鍵)の授業の枠は押さない(画面で選べなくしてあるが、念のためここでも守る)
+    const flips = c.list.filter((r) => r.boxRef && r.status !== "locked" && (checked[r.boxRef] ?? r.checked) !== r.checked).map((r) => click(r.boxRef));
     await live.drive([...flips, click(need(c.confirmRef, "確定ボタン"))]);
   });
 

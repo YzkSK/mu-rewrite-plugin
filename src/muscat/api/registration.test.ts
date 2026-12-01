@@ -65,6 +65,13 @@ test("choose: 違う枠だけ押して確定。変更が無ければ確定だけ
   expect(refs(none.steps, none.doc)).toEqual(["ok"]);
 });
 
+test("choose: 変更不可(鍵)の授業の枠は、違っていても押さない", async () => {
+  const s = setup(dialogPage(row("a", false).replace("jugyo-normal", "jugyo-no-delete") + row("b", false)));
+  const [a, b] = parseRegCandidates(s.doc)!.list.map((r) => r.boxRef);
+  await chooseCandidates(s.core, { [a!]: true, [b!]: true });
+  expect(refs(s.steps, s.doc)).toEqual(["b", "ok"]);
+});
+
 test("choose・cancelAdd: 小窓が開いていなければ ParseError", async () => {
   const s = setup("<p></p>");
   await expect(chooseCandidates(s.core, {})).rejects.toThrow("小窓");

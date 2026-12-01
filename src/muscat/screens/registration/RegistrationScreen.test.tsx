@@ -120,6 +120,19 @@ test("空きコマを押すと openAdd、候補をチェックして「確定」
   m.unmount();
 });
 
+test("追加のシートで、変更不可(鍵)の候補はチェックを変えられない", async () => {
+  const list = [
+    { name: "鍵の授業", teacher: "", room: "", code: "l", credits: "2.0", checked: false, status: "locked" as const, boxRef: "#lock" },
+    { name: "ふつうの授業", teacher: "", room: "", code: "n", credits: "2.0", checked: false, status: "registered" as const, boxRef: "#norm" },
+  ];
+  const m = await mount(operable(), { openAdd: async () => ({ title: "", list }) });
+  await m.click("月曜 1限に授業を追加");
+  const box = (name: string) => document.querySelector(`[role="checkbox"][aria-label="${name}"]`);
+  expect(box("鍵の授業")?.hasAttribute("data-disabled")).toBe(true);
+  expect(box("ふつうの授業")?.hasAttribute("data-disabled")).toBe(false);
+  m.unmount();
+});
+
 test("授業のあるコマも addRef があれば追加できる", async () => {
   const calls: unknown[] = [];
   const m = await mount(operable(), { openAdd: async (ref) => (calls.push(ref), { title: "", list: [] }) });

@@ -30,8 +30,9 @@ export function RegAddSheet({ candidates, busy, onConfirm, onCancel }: Props) {
       {candidates.list.length === 0 && <p className="m-0 text-sm text-muted-foreground">このコマに選べる授業はありません</p>}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {candidates.list.map((r) => (
-          <li key={r.boxRef || r.code} className="flex items-start gap-2 rounded-[4px] border border-border bg-card p-2.5">
-            <Checkbox label={r.name} checked={checked[r.boxRef] ?? r.checked} disabled={busy || !r.boxRef} onChange={(v) => setChecked((s) => ({ ...s, [r.boxRef]: v }))} />
+          <li key={r.boxRef || r.code} className={`flex items-start gap-2 rounded-[4px] border border-border p-2.5 ${r.status === "locked" ? "bg-muted" : "bg-card"}`}>
+            {/* 変更不可(鍵)の授業はチェックを変えられない(外すと削除、付けると追加になってしまう) */}
+            <Checkbox label={r.name} checked={checked[r.boxRef] ?? r.checked} disabled={busy || !r.boxRef || r.status === "locked"} onChange={(v) => setChecked((s) => ({ ...s, [r.boxRef]: v }))} />
             <div className="flex min-w-0 flex-col gap-0.5 text-[11.5px] text-muted-foreground">
               <RegMark status={r.status} />
               <span>{[r.teacher, r.room, r.credits && `${r.credits} 単位`].filter(Boolean).join(" · ")}</span>
