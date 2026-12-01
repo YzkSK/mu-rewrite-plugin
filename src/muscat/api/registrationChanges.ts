@@ -25,11 +25,19 @@ export const hasUnknownCourse = (p: RegistrationPage) => allCourses(p).some((c) 
  * 削除 = 今 removing(保存した削除の下書き)の授業と、最初にあって今は無い授業。
  * 最初の読みが無い(画面を開き直した)ときは、保存前の削除は知りようがない
  */
+const adding = (c: RegCourse) => c.status === "selected" || c.status === "pending";
+
+/** 最初からあった(登録済みなどの)授業を、消してから入れ直したもの。保存すると元に戻るので変更ではない */
+export const readdedOf = (first: RegCourse[] | null, now: RegCourse[]): RegCourse[] => {
+  const kept = new Set((first ?? []).filter((c) => !adding(c)).map(keyOf));
+  return now.filter((c) => adding(c) && kept.has(keyOf(c)));
+};
+
 export const diffCourses = (first: RegCourse[] | null, now: RegCourse[]): RegChanges => {
   const nowKeys = new Set(now.map(keyOf));
-  const adding = (c: RegCourse) => c.status === "selected" || c.status === "pending";
+  const readded = new Set(readdedOf(first, now).map(keyOf));
   return {
-    added: now.filter(adding),
+    added: now.filter((c) => adding(c) && !readded.has(keyOf(c))),
     removed: [
       ...now.filter((c) => c.status === "removing"),
       // 最初から追加予定だった授業は、消えても「削除」ではない

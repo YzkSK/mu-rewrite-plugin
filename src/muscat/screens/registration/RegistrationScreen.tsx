@@ -13,7 +13,7 @@ import { RegDone } from "./RegDone";
 import { RegSelect } from "./RegSelect";
 import { RegSteps } from "./RegSteps";
 import { RegSubmit } from "./RegSubmit";
-import { coursesOf, diffCourses, draftOf, hasUnknownCourse, UNREADABLE_MESSAGE, type RegChanges } from "@/muscat/api/registrationChanges";
+import { coursesOf, diffCourses, draftOf, hasUnknownCourse, readdedOf, UNREADABLE_MESSAGE, type RegChanges } from "@/muscat/api/registrationChanges";
 
 const read = (c: MuscatClient) => c.registration.read();
 
@@ -77,7 +77,7 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
                 onAdd={(target) => void openAdd(target)}
                 onOpen={setPicked}
                 onReset={() => setAsk({ message: "今回の変更をすべて取り消します", okLabel: "取り消す", onOk: () => go(() => reg.reset(), "取り消せませんでした") })}
-                onFinalCheck={() => go(() => reg.toFinalCheck(draft), "最終確認へ進めませんでした")}
+                onFinalCheck={() => go(() => reg.toFinalCheck(draft, readdedOf(first.current, coursesOf(page)).map((c) => c.code)),"最終確認へ進めませんでした")}
               />
             )}
             {(page.stage === "confirm" || page.stage === "judge") && (

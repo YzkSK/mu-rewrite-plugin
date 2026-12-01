@@ -67,12 +67,15 @@ const press = (core: Core, stages: RegStage[], ref: (refs: RegistrationPage["ref
 
 export const next = (core: Core) => press(core, ["notice"], (r) => r.next, "次へ");
 
-/** 最終確認へ進み、画面の変更内容と元のページが同じで(「見込判定へ」があれば)見込判定まで続けて進む。どちらも申請はしない */
-export const toFinalCheck = async (core: Core, expected: RegDraft): Promise<void> => {
+/**
+ * 最終確認へ進み、画面の変更内容と元のページが同じで(「見込判定へ」があれば)見込判定まで続けて進む。どちらも申請はしない。
+ * readded は消してから入れ直した授業のコード。保存前のページでは追加に見え、保存すると元に戻る
+ */
+export const toFinalCheck = async (core: Core, expected: RegDraft, readded: string[] = []): Promise<void> => {
   await core.runLive(async (live) => {
     const p = fresh(live.doc, ["select"], true);
     // 保存前に削除した授業は選択の段階のページから消えているので、押す前に比べられるのは追加だけ
-    if (!sameDraft({ ...draftCodes(p), removed: [] }, { ...expected, removed: [] })) throw new NoticeError(DRAFT_DIFFERS);
+    if (!sameDraft({ ...draftCodes(p), removed: [] }, { added: [...expected.added, ...readded].sort(), removed: [] })) throw new NoticeError(DRAFT_DIFFERS);
     await live.drive([clickLabeled(live.doc, p.refs.finalCheck, "最終確認へ")]);
   });
   const p = await readRegistration(core);

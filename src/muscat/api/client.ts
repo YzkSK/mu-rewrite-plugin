@@ -114,7 +114,7 @@ export type MuscatClient = {
     /** 操作リセット(確認は画面が先に出す) */
     reset(): Promise<void>;
     /** expected は画面が見せた変更内容。元のページと違えば見込判定へ進まず止める */
-    toFinalCheck(expected: RegDraft): Promise<void>;
+    toFinalCheck(expected: RegDraft, readded?: string[]): Promise<void>;
     toJudge(): Promise<void>;
     back(): Promise<void>;
     /** 「確認メールを配信しない」が noMail と違うときだけ押してから提出 */
@@ -213,7 +213,7 @@ export function createMuscatClient(deps: {
       cancelAdd: () => cancelAdd(core),
       remove: (course) => removeCourse(core, course),
       reset: () => resetRegistration(core),
-      toFinalCheck: (expected) => toFinalCheck(core, expected),
+      toFinalCheck: (expected, readded) => toFinalCheck(core, expected, readded),
       toJudge: () => toJudge(core),
       back: () => back(core),
       submit: (noMail, expected) => submitRegistration(core, noMail, expected),

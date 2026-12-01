@@ -141,6 +141,10 @@ test("toFinalCheck: 元のページの変更内容が画面と違えば、見込
   const ok = finalCheckCore(selectPage([added]), confirmPage([added]));
   await toFinalCheck(ok.core, { added: ["0000000002"], removed: [] });
   expect(ok.pressed).toEqual(["funcForm:ToFinalCheck", "funcForm:ToMkmHantei"]);
+  // 消して入れ直した授業は、押す前は追加に見え、保存すると変更なしに戻る
+  const readded = finalCheckCore(selectPage([added]), confirmPage());
+  await toFinalCheck(readded.core, NONE, ["0000000002"]);
+  expect(readded.pressed).toEqual(["funcForm:ToFinalCheck", "funcForm:ToMkmHantei"]);
 });
 
 test("toFinalCheck: 確認の段階に進めなければ、元のページの文で止める", async () => {
