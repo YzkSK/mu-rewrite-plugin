@@ -327,6 +327,19 @@ test("応答でタブの入れ物が差し替わり、開いているタブが�
   expect(sent[3]!.body.get(`${TB}_contentLoad`)).toBe("true");
 });
 
+test("開いているタブが空でも、その応答で入れ物が差し替わっていなければ取りに行かない(中身が本当に空のタブ)", async () => {
+  const TB = "funcForm:tabArea";
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><div id="${TB}" class="ui-tabs"><div id="p0" class="ui-tabs-panel"></div><input type="hidden" id="${TB}_activeIndex" name="${TB}_activeIndex" value="0"></div>
+    <button id="funcForm:go" type="button" onclick="${AB()}">押す</button></form>${cw("TabView", TB, ",dynamic:true")}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], { post: async (_k: string, req: Req) => (sent.push(req), OK), page: async () => {} });
+  expect(sent).toHaveLength(1);
+});
+
 test("開いているタブに中身があれば、応答のあとに取りに行かない", async () => {
   const TB = "funcForm:tabArea";
   const d = new DOMParser().parseFromString(

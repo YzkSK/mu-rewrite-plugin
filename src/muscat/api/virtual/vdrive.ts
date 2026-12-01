@@ -173,6 +173,7 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
     if (text === null) throw new StateLostError("MUSCAT が応答しません");
     sent = true;
     const openIds = [...doc.querySelectorAll(".ui-dialog")].filter((d) => d.getAttribute("aria-hidden") === "false").map((d) => d.id);
+    const tabsBefore = new Map(dynamicTabs().map((w) => [w.id, doc.getElementById(w.id)]));
     applyResponse(doc, text, cfg.onco, ext?.table, (next) => {
       setBase(next, req.url); // 元のブラウザもこの URL で新しい画面になる。相対の action はここが基準
       replaced = true; // 画面ごと替わった(ViewRoot)。これまでの Document への続きの手順はやめる
@@ -186,8 +187,11 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
       const close = dlg?.getAttribute("aria-hidden") === "true" ? behaviorOf(widgets, id, "close") : null;
       if (close) await sendAb(close, dlg!);
     }
-    await loadEmptyTabs();
+    // この応答で入れ物が差し替わったタブだけ(中身が本当に空のタブを、関係のない操作のたびに取りに行かない)
+    await loadEmptyTabs([...tabsBefore].filter(([id, el]) => doc.getElementById(id) !== el).map(([id]) => id));
   }
+
+  const dynamicTabs = () => [...scanWidgets(doc).values()].filter((w) => w.type === "TabView" && w.cfg.dynamic === true);
 
   /**
    * 中身を取りに行っている最中のタブ。その応答が空でも、同じタブをまた取りに行かない(取りに行き続けない)ため。
@@ -207,10 +211,10 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
    * 応答でタブの入れ物が差し替わり、開いているタブの中身が空になったら、元の PrimeFaces と同じく中身を取りに行く
    * (履修登録の「操作リセットする」のあとの tabChange + contentLoad。実機で記録)
    */
-  async function loadEmptyTabs() {
+  async function loadEmptyTabs(replacedIds: string[]) {
     const widgets = scanWidgets(doc);
-    for (const w of widgets.values()) {
-      if (w.type !== "TabView" || w.cfg.dynamic !== true) continue;
+    for (const w of dynamicTabs()) {
+      if (!replacedIds.includes(w.id)) continue;
       const box = doc.getElementById(w.id);
       const form = box?.closest("form");
       if (!box || !form) continue;
