@@ -38,6 +38,7 @@ export function RegSubmit({ page, changes, busy, noMail, onNoMail, onBack, onJud
           )}
           <Checkbox label="確認メールを配信しない" checked={noMail} disabled={busy} onChange={onNoMail} />
           <div className={actions}>
+            {page.refs.back && <Button variant="secondary" disabled={busy} onClick={onBack}>授業の選択へ戻る</Button>}
             <Button disabled={busy || !page.refs.submit} onClick={onSubmit}>提出する</Button>
           </div>
         </>

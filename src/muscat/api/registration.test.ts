@@ -42,6 +42,24 @@ test("部品が無ければ ParseError で何も送らない", async () => {
   expect([noSubmit.steps, noBox.steps]).toEqual([[], []]);
 });
 
+test("toFinalCheck: 確認へ進んで「見込判定へ」があれば続けて押す。無ければ確認で止める", async () => {
+  const confirm = (judge: string) => `<form id="funcForm"><p>見込判定へ進んでください</p>${judge}<button type="button" id="back">授業の選択へ戻る</button></form>`;
+  const run = async (judge: string) => {
+    const s = setup(`<form id="funcForm"><p>履修する授業を選択してください</p><button type="button" id="funcForm:ToFinalCheck">最終確認へ</button></form>`);
+    const pressed: string[] = [];
+    // 最終確認へを押したら確認の段階のページに差し替わる
+    const core = { runLive: (op: Parameters<Core["runLive"]>[0]) => op({ doc: s.doc, drive: async (steps: DriveStep[]) => {
+      pressed.push(...steps.map((st) => resolveRef(s.doc, st.ref)!.id));
+      s.doc.body.innerHTML = confirm(judge);
+      return "done";
+    } } as never) } as unknown as Core;
+    await toFinalCheck(core);
+    return pressed;
+  };
+  expect(await run(`<button type="button" id="funcForm:ToMkmHantei">見込判定へ</button>`)).toEqual(["funcForm:ToFinalCheck", "funcForm:ToMkmHantei"]);
+  expect(await run("")).toEqual(["funcForm:ToFinalCheck"]);
+});
+
 test("reset: ボタンを押すだけ(確認の通信は vdrive が送る)", async () => {
   const s = setup(finalPage(""));
   await resetRegistration(s.core);

@@ -26,7 +26,13 @@ const drive = (core: Core, build: (p: RegistrationPage, doc: Document) => DriveS
 const press = (core: Core, ref: (refs: RegistrationPage["refs"]) => string, what: string) => drive(core, (p) => [click(need(ref(p.refs), what))]);
 
 export const next = (core: Core) => press(core, (r) => r.next, "「次へ」ボタン");
-export const toFinalCheck = (core: Core) => press(core, (r) => r.finalCheck, "「最終確認へ」ボタン");
+/** 最終確認へ進み、エラーが無ければ(「見込判定へ」があれば)見込判定まで続けて進む。どちらも申請はしない */
+export const toFinalCheck = (core: Core): Promise<void> =>
+  core.runLive(async (live) => {
+    await live.drive([click(need(parseRegistration(live.doc).refs.finalCheck, "「最終確認へ」ボタン"))]);
+    const p = parseRegistration(live.doc);
+    if (p.stage === "confirm" && p.refs.toJudge) await live.drive([click(p.refs.toJudge)]);
+  });
 export const toJudge = (core: Core) => press(core, (r) => r.toJudge, "「見込判定へ」ボタン");
 export const back = (core: Core) => press(core, (r) => r.back, "「授業の選択へ戻る」ボタン");
 /** ページ内の確認は画面が先に出す。確認つきの通信は vdrive が data-pfconfirmcommand から送る */

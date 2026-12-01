@@ -17,7 +17,7 @@ import { coursesOf, diffCourses, type RegChanges } from "./regChanges";
 
 const read = (c: MuscatClient) => c.registration.read();
 
-const STEP = { select: 2, confirm: 3, judge: 4, done: 5 } as const;
+const STEP = { select: 2, confirm: 3, judge: 3, done: 4 } as const;
 const isShown = (stage: RegStage): stage is keyof typeof STEP => stage in STEP;
 
 type Ask = { message: string; okLabel: string; onOk: () => void };
