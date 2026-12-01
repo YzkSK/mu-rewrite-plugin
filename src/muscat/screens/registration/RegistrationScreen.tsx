@@ -97,7 +97,7 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
           message={page.message}
           busy={busy}
           onClose={() => setPicked(null)}
-          onSyllabus={() => go((c) => c.press(picked.syllabusRef), "シラバスを開けませんでした")}
+          readSyllabus={() => reg.syllabus(picked.syllabusRef)}
           onRemove={() => remove(picked)}
         />
       )}

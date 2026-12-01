@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import type { Core } from "./core";
 import type { DriveStep } from "./driver/drive";
 import { resolveRef } from "./driver/locator";
-import { cancelAdd, chooseCandidates, openAdd, removeCourse, resetRegistration, submitRegistration, toFinalCheck } from "./registration";
+import { refOf } from "./parse/liveFields";
+import { cancelAdd, chooseCandidates, openAdd, readCourseSyllabus, removeCourse, resetRegistration, submitRegistration, toFinalCheck } from "./registration";
 import { parseRegCandidates, parseRegistration } from "./parse/registration";
 
 /** 渡された Document を live にして、drive に来た手順を取り出す */
@@ -82,6 +83,33 @@ test("cancelAdd: ✕ を押す", async () => {
   const s = setup(dialogPage(row("a", false)));
   await cancelAdd(s.core);
   expect(refs(s.steps, s.doc)).toEqual(["close"]);
+});
+
+const syllabusPage = (dialog: string) =>
+  `<button type="button" id="syl">シラバス</button>${dialog}`;
+const syllabusDialog = `<div id="pkx02301:dialog" aria-hidden="false"><span class="ui-dialog-title">シラバス照会</span><a class="ui-dialog-titlebar-close" id="x"></a>
+  <div class="rowStyle rowMargin"><div class="ui-widget-header">授業コード・授業科目</div><div class="ui-widget-content"><div>0010010101 情報リテラシー</div></div></div></div>`;
+
+test("readCourseSyllabus: シラバスのボタン → 閉じる の順に押し、詳細を返す", async () => {
+  const s = setup(syllabusPage(syllabusDialog));
+  const detail = await readCourseSyllabus(s.core, refOf(s.doc.getElementById("syl")));
+  expect(refs(s.steps, s.doc)).toEqual(["syl", "x"]);
+  expect([detail.code, detail.title]).toEqual(["0010010101", "情報リテラシー"]);
+});
+
+test("readCourseSyllabus: 小窓が読めなければ ParseError(閉じる手順は送らない)、ref が無ければ何も押さない", async () => {
+  const none = setup(syllabusPage(""));
+  await expect(readCourseSyllabus(none.core, refOf(none.doc.getElementById("syl")))).rejects.toThrow("小窓");
+  expect(refs(none.steps, none.doc)).toEqual(["syl"]);
+  await expect(readCourseSyllabus(none.core, "")).rejects.toThrow("シラバス");
+  expect(none.steps).toHaveLength(1);
+});
+
+test("readCourseSyllabus: 閉じる通信が失敗しても詳細は返す", async () => {
+  const s = setup(syllabusPage(syllabusDialog));
+  let n = 0;
+  const core = { runLive: (op: Parameters<Core["runLive"]>[0]) => op({ doc: s.doc, drive: async () => { if (n++) throw new Error("close failed"); return "done"; } } as never) } as unknown as Core;
+  expect((await readCourseSyllabus(core, refOf(s.doc.getElementById("syl")))).title).toBe("情報リテラシー");
 });
 
 test("openAdd: addRef を押してから候補を読む。小窓が読めなければ ParseError", async () => {

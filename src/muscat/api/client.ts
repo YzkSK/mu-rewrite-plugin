@@ -13,7 +13,7 @@ import { parseGenericPage } from "./parse/generic";
 import { nothingToAnswer } from "./parse/safety";
 import { readHome, showDayHome } from "./home";
 import { addAddress, addFavorite, deleteAddresses, readSettings, resetFavorite, saveSettings, type SettingsSave } from "./settings";
-import { back, cancelAdd, chooseCandidates, next, openAdd, readRegistration, removeCourse, resetRegistration, submitRegistration, toFinalCheck, toJudge } from "./registration";
+import { back, cancelAdd, chooseCandidates, next, openAdd, readCourseSyllabus, readRegistration, removeCourse, resetRegistration, submitRegistration, toFinalCheck, toJudge } from "./registration";
 import { fillRoom, readRoom, type RoomValues } from "./room";
 import { findAndOpenSyllabus, readSyllabus, searchSyllabus, type SyllabusQuery, type SyllabusTarget } from "./syllabus";
 import { readTeacherSchedule, searchTeacher } from "./teacherSchedule";
@@ -104,6 +104,8 @@ export type MuscatClient = {
     openAdd(addRef: string): Promise<Pick<RegCandidates, "title" | "list">>;
     /** boxRef → 入れたい状態。違う枠だけ押して「確定」(小窓は閉じる) */
     choose(checked: Record<string, boolean>): Promise<void>;
+    /** 授業のシラバスのボタンで開く小窓を読み、閉じる(画面は動かない)。読めなければ ParseError */
+    syllabus(syllabusRef: string): Promise<SyllabusDetail>;
     /** 追加の小窓を ✕ で閉じる */
     cancelAdd(): Promise<void>;
     remove(removeRef: string): Promise<void>;
@@ -204,6 +206,7 @@ export function createMuscatClient(deps: {
       next: () => next(core),
       openAdd: (ref) => openAdd(core, ref),
       choose: (checked) => chooseCandidates(core, checked),
+      syllabus: (ref) => readCourseSyllabus(core, ref),
       cancelAdd: () => cancelAdd(core),
       remove: (ref) => removeCourse(core, ref),
       reset: () => resetRegistration(core),

@@ -3,7 +3,8 @@ import type { DriveStep } from "./driver/drive";
 import { resolveRef } from "./driver/locator";
 import { ParseError } from "./errors";
 import { parseRegCandidates, parseRegistration } from "./parse/registration";
-import type { RegCandidates, RegistrationPage } from "./types";
+import { parseSyllabusDetail } from "./parse/syllabusDetail";
+import type { RegCandidates, RegistrationPage, SyllabusDetail } from "./types";
 
 /** 生きたページの履修登録を読む。操作は press や操作名で、読んだ結果の ref を使う */
 export const readRegistration = (core: Core): Promise<RegistrationPage> => core.runLive(async (live) => parseRegistration(live.doc));
@@ -32,6 +33,16 @@ export const back = (core: Core) => press(core, (r) => r.back, "「授業の選�
 export const resetRegistration = (core: Core) => press(core, (r) => r.reset, "「操作リセットする」ボタン");
 
 export const removeCourse = (core: Core, removeRef: string) => drive(core, () => [click(need(removeRef, "削除ボタン"))]);
+
+/** 授業のシラバスのボタンで同じ画面に開く小窓を読み、元の ✕ と同じ通信で閉じる */
+export const readCourseSyllabus = (core: Core, syllabusRef: string): Promise<SyllabusDetail> =>
+  core.runLive(async (live) => {
+    await live.drive([click(need(syllabusRef, "シラバスのボタン"))]);
+    const detail = need(parseSyllabusDetail(live.doc), "シラバスの小窓");
+    // 閉じるのに失敗しても読んだ詳細は返す
+    await live.drive([click(detail.closeRef)]).catch(() => undefined);
+    return detail;
+  });
 
 /** コマの「追加」で小窓を開き、候補を読む */
 export const openAdd = (core: Core, addRef: string): Promise<Pick<RegCandidates, "title" | "list">> =>

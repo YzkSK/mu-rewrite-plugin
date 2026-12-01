@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import type { MuscatClient } from "@/muscat/api/client";
-import type { RegCourse, RegSlot, RegStatus, RegistrationPage } from "@/muscat/api/types";
+import type { RegCourse, RegSlot, RegStatus, RegistrationPage, SyllabusDetail } from "@/muscat/api/types";
 import { fakeClient } from "../fakeClient";
 import type { LiveState } from "../useLiveScreen";
 import { RegistrationScreen } from "./RegistrationScreen";
@@ -164,12 +164,17 @@ test("削除は確認の小窓を挟み、OK で remove、キャンセルで呼�
   m.unmount();
 });
 
-test("シラバスを見るは syllabusRef を press", async () => {
-  const pressed: string[] = [];
-  const m = await mount(operable(), {}, { press: async (ref) => void pressed.push(ref) });
+test("シラバスを見る: syllabusRef で詳細を読んで引き出しの中に出し、戻るで引き出しに戻る", async () => {
+  const asked: string[] = [];
+  const detail = { code: "0010010101", title: "情報リテラシー", rows: [{ kind: "field", label: "担当教員", values: ["石上 和敬"] }], noteOn: false, printRef: "", closeRef: "" } as unknown as SyllabusDetail;
+  const m = await mount(operable(), { syllabus: async (ref) => (asked.push(ref), detail) });
   await m.click("登録済科目");
   await m.click("シラバスを見る");
-  expect(pressed).toEqual(["#syl"]);
+  expect(asked).toEqual(["#syl"]);
+  expect(document.body.textContent).toContain("石上 和敬");
+  expect(m.buttons("この授業を削除する")).toHaveLength(0);
+  await m.click("授業に戻る");
+  expect(m.buttons("この授業を削除する")).toHaveLength(1);
   m.unmount();
 });
 
