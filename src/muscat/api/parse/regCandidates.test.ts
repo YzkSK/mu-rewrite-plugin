@@ -25,6 +25,12 @@ test("開いた小窓の候補: 授業・チェック・状態・各 ref", () =>
   expect(resolveRef(d, c.closeRef)?.classList.contains("ui-dialog-titlebar-close")).toBe(true);
 });
 
+test("教室の欄の DataView の見出し(表示切り替えの div のボタン)は教室に入れない", () => {
+  const dv = `<div class="ui-dataview innerList"><div class="ui-dataview-header"><div class="ui-dataview-layout-options"><div class="ui-button"><span class="ui-button-text">ui-button</span></div></div></div><div class="ui-dataview-content">未使用</div></div>`;
+  const d = dialog("false", row("jugyo-normal", "0000000001", "解析学", true).replace("<td>有明５－４０１</td><td>有明</td>", `<td>${dv}</td><td>オンライン</td>`));
+  expect(parseRegCandidates(d)!.list[0]!.room).toBe("オンライン");
+});
+
 test("小窓が無い・閉じている → null", () => {
   expect(parseRegCandidates(new DOMParser().parseFromString("<p></p>", "text/html"))).toBeNull();
   expect(parseRegCandidates(dialog("true", row("jugyo-normal", "0000000001", "解析学", true)))).toBeNull();

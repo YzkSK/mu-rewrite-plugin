@@ -300,6 +300,42 @@ test("DataTable の行選択に behavior がある表: 選ぶ・外すで rowSel
   expect(sent[3]!.body.get("jakarta.faces.behavior.event")).toBe("close");
 });
 
+test("応答でタブの入れ物が差し替わり、開いているタブが空なら tabChange + contentLoad で中身を取る(1 回だけ)", async () => {
+  const TB = "funcForm:tabArea";
+  const area = (inner: string) =>
+    `<div id="${TB}" class="ui-tabs"><ul class="ui-tabs-nav"><li><a href="#p0">A</a></li><li class="ui-state-active"><a href="#p1">B</a></li></ul>` +
+    `<div id="p0" class="ui-tabs-panel"></div><div id="p1" class="ui-tabs-panel">${inner}</div><input type="hidden" id="${TB}_activeIndex" name="${TB}_activeIndex" value="1"></div>`;
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><input type="hidden" name="jakarta.faces.ViewState" value="vs1">${area("<p>前の中身</p>")}
+    <button id="funcForm:go" type="button" onclick="${AB()}">取り消す</button></form>
+    ${cw("TabView", TB, `,dynamic:true,behaviors:{${behavior("tabChange", TB, `u:"${TB}"`)}}`)}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  // 1 本目の応答は入れ物ごと空のタブに替える。2 本目(中身を取る)の応答も空のままにして、取りに行くのが 1 回だけなことも見る
+  const emptied = `<partial-response><changes><update id="${TB}"><![CDATA[${area("")}]]></update></changes></partial-response>`;
+  const io = { post: async (_k: string, req: Req) => (sent.push(req), emptied), page: async () => {} };
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], io);
+  expect(sent).toHaveLength(2);
+  const b = sent[1]!.body;
+  expect([b.get("jakarta.faces.source"), b.get("jakarta.faces.behavior.event")]).toEqual([TB, "tabChange"]);
+  expect([b.get(`${TB}_contentLoad`), b.get(`${TB}_newTab`), b.get(`${TB}_tabindex`)]).toEqual(["true", "p1", "1"]);
+});
+
+test("開いているタブに中身があれば、応答のあとに取りに行かない", async () => {
+  const TB = "funcForm:tabArea";
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><div id="${TB}" class="ui-tabs"><div id="p0" class="ui-tabs-panel"><p>中身</p></div><input type="hidden" id="${TB}_activeIndex" name="${TB}_activeIndex" value="0"></div>
+    <button id="funcForm:go" type="button" onclick="${AB()}">押す</button></form>${cw("TabView", TB, ",dynamic:true")}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], { post: async (_k: string, req: Req) => (sent.push(req), OK), page: async () => {} });
+  expect(sent).toHaveLength(1);
+});
+
 const TBL = "funcForm:jinjiListMd4";
 const tableDoc = () =>
   new DOMParser().parseFromString(

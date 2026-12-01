@@ -81,7 +81,8 @@ function tableRows(table: Element | null | undefined) {
 /** セルの文字から、ボタン・script・隠れた要素(と drop)を除いたもの。教室のセルには部品(.ui-dataview とボタン)が入っていて「ui-button」が混ざる(実機で確認) */
 function shownText(el: Element | undefined, drop = "") {
   const copy = el?.cloneNode(true) as Element | undefined;
-  copy?.querySelectorAll(`script, style, button, [hidden], .ui-helper-hidden, .ui-helper-hidden-accessible, [style*="display:none"], [style*="display: none"]${drop && `, ${drop}`}`).forEach((n) => n.remove());
+  // 追加の小窓の教室の欄には DataView が入り、見出しの表示切り替え(div の .ui-button、文字「ui-button」)が混ざる(実機で確認)
+  copy?.querySelectorAll(`script, style, button, .ui-button, .ui-dataview-header, [hidden], .ui-helper-hidden, .ui-helper-hidden-accessible, [style*="display:none"], [style*="display: none"]${drop && `, ${drop}`}`).forEach((n) => n.remove());
   return text(copy);
 }
 

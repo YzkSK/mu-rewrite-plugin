@@ -186,6 +186,32 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
       const close = dlg?.getAttribute("aria-hidden") === "true" ? behaviorOf(widgets, id, "close") : null;
       if (close) await sendAb(close, dlg!);
     }
+    await loadEmptyTabs();
+  }
+
+  /** 中身を後から読むタブ(dynamic)を読み直した分。同じタブを何度も取りに行かない */
+  const loadedTabs = new Set<string>();
+
+  /**
+   * 応答でタブの入れ物が差し替わり、開いているタブの中身が空になったら、元の PrimeFaces と同じく中身を取りに行く
+   * (履修登録の「操作リセットする」のあとの tabChange + contentLoad。実機で記録)
+   */
+  async function loadEmptyTabs() {
+    const widgets = scanWidgets(doc);
+    for (const w of widgets.values()) {
+      if (w.type !== "TabView" || w.cfg.dynamic !== true) continue;
+      const box = doc.getElementById(w.id);
+      const form = box?.closest("form");
+      if (!box || !form) continue;
+      const index = Number(hiddenValue(doc, `${w.id}_activeIndex`)) || 0;
+      const panel = [...box.querySelectorAll(".ui-tabs-panel")].filter((p) => p.closest(".ui-tabs") === box)[index];
+      const key = `${w.id}#${index}`;
+      if (!panel || panel.children.length || loadedTabs.has(key)) continue;
+      loadedTabs.add(key);
+      const params: [string, string][] = [[`${w.id}_contentLoad`, "true"], [`${w.id}_newTab`, panel.id], [`${w.id}_tabindex`, String(index)]];
+      const change = behaviorOf(widgets, w.id, "tabChange");
+      await (change ? sendAb(change, box, { params }) : sendAb({ s: w.id, f: form.id, p: w.id, u: w.id }, box, { ignoreAutoUpdate: true, sourceFirst: true, params }));
+    }
   }
 
   const findAction = (el: HTMLElement, widgets: Map<string, Widget>) => findActionIn(doc, el, widgets);
@@ -232,6 +258,7 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
     const w = widgets.get(box.id);
     const empty = !doc.getElementById(panelId)?.children.length;
     activate(doc, box.id, index); // 本文を組み立てる前に activeIndex を新しいタブにする
+    loadedTabs.add(`${box.id}#${index}`); // 押して取りに行くので、応答のあとの loadEmptyTabs でもう一度取らない
     const params: [string, string][] = [[`${box.id}_newTab`, panelId], [`${box.id}_tabindex`, String(index)]];
     const change = behaviorOf(widgets, box.id, "tabChange");
     if (change) return sendAb(change, box, { params });
