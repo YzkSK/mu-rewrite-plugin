@@ -212,8 +212,8 @@ async function muscatTimetable() {
       ["rx.sync.source", "menuForm:mainMenu"], ["menuForm:mainMenu", "menuForm:mainMenu"], ["menuForm:mainMenu_menuid", id],
     ]);
     if (!res.ok) return { error: "timetable " + res.status };
-    const html = await res.text();
-    return { html, attendanceHtml: await muscatAttendance(html, res.url, post) };
+    const timetableHtml = await res.text();
+    return { html: timetableHtml, attendanceHtml: await muscatAttendance(timetableHtml, res.url, post) };
   } catch (e) {
     return { error: e.message };
   }
