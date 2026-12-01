@@ -68,7 +68,9 @@ function parseSlots(doc: Document): RegSlot[] {
 
 /** 不定期科目の表。列は見出しの文字で探す(印の列などで位置がずれるため) */
 function parseIrregular(doc: Document): RegCourse[] {
-  const table = doc.querySelector('[id$=":j_id_ep"]');
+  // id の j_id_* は変わりうるので、時間割と同じ枠にある「授業科目」の列のデータ表で探す(「授業を選択」タブの一覧は別の枠)
+  const scope = doc.querySelector("table.classTable")?.closest(".ui-tabs-panel") ?? doc;
+  const table = [...scope.querySelectorAll(".ui-datatable")].find((t) => [...t.querySelectorAll("thead th")].some((th) => text(th).includes("授業科目")));
   const heads = [...(table?.querySelectorAll("thead th") ?? [])].map(text);
   const col = (label: string) => heads.findIndex((h) => h.includes(label));
   return [...(table?.querySelectorAll("tbody tr:not(.ui-datatable-empty-message)") ?? [])]

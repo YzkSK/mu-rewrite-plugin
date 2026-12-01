@@ -55,11 +55,13 @@ test("未知のクラス jugyo-foo は registered にせず unknown", () => {
 });
 
 test("不定期科目: 科目名・教員・削除と追加の ref(時間割の追加は数えない)", () => {
-  const irregular = `<div id="funcForm:tabArea:gakkiT02:0:j_id_ep"><table><thead><tr><th>エラー</th><th>授業科目</th><th></th><th>教員氏名</th><th>教室</th></tr></thead>
+  const irregular = `<div id="x:j_id_zz" class="ui-datatable listTable"><table><thead><tr><th>エラー</th><th>授業科目</th><th></th><th>教員氏名</th><th>教室</th></tr></thead>
     <tbody><tr><td></td><td>0000000009 集中講義<span class="sign">複数回</span></td><td></td><td>教員B</td><td>未使用</td><td><button type="button"><span>削除</span></button></td></tr>
       <tr><td></td><td>0000000010 英語基礎</td><td></td><td>教員C</td><td>未使用</td><td></td></tr></tbody></table></div>
     <button type="button" id="funcForm:tabArea:gakkiT02:0:j_id_fk"><span>追加</span></button>`;
-  const d = page(grid([row(1, [cell([], true)])]) + irregular);
+  // 「授業を選択」タブの一覧(同じ「授業科目」の列)は別の枠なので拾わない
+  const otherTab = `<div class="ui-tabs-panel"><div class="ui-datatable listTable"><table><thead><tr><th>授業科目</th></tr></thead><tbody><tr><td>別タブの授業</td></tr></tbody></table></div></div>`;
+  const d = page(`${otherTab}<div class="ui-tabs-panel">${grid([row(1, [cell([], true)])])}${irregular}</div>`);
   const p = parseRegistration(d);
   expect(p.irregular[0]).toMatchObject({ name: "集中講義", teacher: "教員B", code: "0000000009", status: "registered", signs: ["複数回"] });
   expect(p.irregular[0]!.removeRef).not.toBe("");
