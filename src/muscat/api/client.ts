@@ -13,10 +13,11 @@ import { parseGenericPage } from "./parse/generic";
 import { nothingToAnswer } from "./parse/safety";
 import { readHome, showDayHome } from "./home";
 import { addAddress, addFavorite, deleteAddresses, readSettings, resetFavorite, saveSettings, type SettingsSave } from "./settings";
+import { readRegistration } from "./registration";
 import { fillRoom, readRoom, type RoomValues } from "./room";
 import { findAndOpenSyllabus, readSyllabus, searchSyllabus, type SyllabusQuery, type SyllabusTarget } from "./syllabus";
 import { readTeacherSchedule, searchTeacher } from "./teacherSchedule";
-import type { Attendance, CourseDetail, GenericPage, GradeFilter, Grades, HomeEvent, HomePage, InfoPage, NewsPage, RoomInfo, RoomPage, RoomRow, SettingsPage, SyllabusDetail, SyllabusPage, TeacherEvent, TeacherSchedulePage, Timetable } from "./types";
+import type { Attendance, CourseDetail, GenericPage, GradeFilter, Grades, HomeEvent, HomePage, InfoPage, NewsPage, RoomInfo, RegistrationPage, RoomPage, RoomRow, SettingsPage, SyllabusDetail, SyllabusPage, TeacherEvent, TeacherSchedulePage, Timetable } from "./types";
 import { fetchHomeEvents, fetchTeacherEvents } from "./teacherEvents";
 import { ParseError } from "./errors";
 import { roomBooking, roomInfo, roomMore, roomNext, roomSubmit } from "./roomFetch";
@@ -93,6 +94,10 @@ export type MuscatClient = {
     addAddress(value: string, kindRef: string): Promise<void>;
     addFavorite(menuValue: string): Promise<void>;
     resetFavorite(): Promise<void>;
+  };
+  registration: {
+    /** 生きたページの履修登録(注意点・授業の選択〜完了)を読む */
+    read(): Promise<RegistrationPage>;
   };
   /** 教室予約の検索を、元のボタンを押さず同じ通信で直接送る */
   roomSubmit(): Promise<void>;
@@ -178,6 +183,7 @@ export function createMuscatClient(deps: {
       addFavorite: (m) => addFavorite(core, m),
       resetFavorite: () => resetFavorite(core),
     },
+    registration: { read: () => readRegistration(core) },
     roomSubmit: () =>
       core.runLive(async (live) => {
         if (!live.doc.getElementById("funcForm:search")) throw new ParseError("教室予約の検索ボタンがありません");

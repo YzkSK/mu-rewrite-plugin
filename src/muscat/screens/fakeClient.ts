@@ -23,6 +23,7 @@ export const fakeClient = (over: Partial<MuscatClient> = {}): MuscatClient => ({
   homeEvents: never,
   room: { read: never, fill: never },
   settings: { read: never, save: never, deleteAddresses: never, addAddress: never, addFavorite: never, resetFavorite: never },
+  registration: { read: never },
   roomSubmit: never,
   roomNext: never,
   roomInfo: never,

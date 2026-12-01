@@ -116,6 +116,15 @@ test("safety.read: 「対象のデータが存在しません」だけなら not
   expect((await read("<table><tr><td>地震</td></tr></table>")).nothingToAnswer).toBe(false);
 });
 
+test("registration.read: 生きたページをパースして返す", async () => {
+  const doc = pageDoc(`<form id="funcForm"><p>履修する授業を選択してください</p><p>履修中単位数合計 20.0</p></form>`);
+  const r = router([() => ""]);
+  const p = await createMuscatClient({ fetch: r.f, doc, ids, now }).registration.read();
+  expect(p.stage).toBe("select");
+  expect(p.totalCredits).toBe("20.0");
+  expect(r.calls.length).toBe(0);
+});
+
 test("readLivePage / driveLive: 複製を読んで操作し、生きた doc には触らない。onchange の ab は自分で送る", async () => {
   const r = router([() => `<partial-response><changes><update id="jakarta.faces.ViewState"><![CDATA[vs2]]></update></changes></partial-response>`]);
   const doc = pageDoc(
