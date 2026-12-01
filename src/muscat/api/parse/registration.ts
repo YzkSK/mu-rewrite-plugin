@@ -38,7 +38,7 @@ function parseCourse(card: Element): RegCourse {
   return {
     name: text(card.querySelector(".fontB")),
     teacher: text(teacher),
-    room: roomOf(text(spans[0]), text(spans[1])),
+    room: roomOf(text(spans[0]), text(spans[2])), // 間の span は区切りの「／」
     code: [...card.querySelectorAll("div")].map(text).find((t) => /^\d{10}$/.test(t)) ?? "",
     credits: numberIn(text(card.querySelector(".taniSu"))),
     signs: signsOf(card),
@@ -80,6 +80,7 @@ function parseIrregular(doc: Document): RegCourse[] {
       title?.querySelectorAll(".sign, button").forEach((n) => n.remove()); // 札とボタンの文字は科目名ではない
       const m = text(title).match(/^(?:(\d{10})\s*)?(.*)$/);
       const error = cell("エラー");
+      const removeRef = refOf(buttonByText(tr, "削除"));
       return {
         name: m?.[2] ?? "",
         teacher: text(cell("教員")),
@@ -87,9 +88,10 @@ function parseIrregular(doc: Document): RegCourse[] {
         code: m?.[1] ?? "",
         credits: numberIn(text(cell("単位"))),
         signs: signsOf(tr),
-        status: error && (text(error) || error.querySelector("i, img")) ? "error" : "registered",
+        // 表には状態のクラスが無い。削除できない行は変更不可(実機の英語基礎C)
+        status: error && (text(error) || error.querySelector("i, img")) ? "error" : removeRef ? "registered" : "locked",
         syllabusRef: syllabusRefOf(tr),
-        removeRef: refOf(buttonByText(tr, "削除")),
+        removeRef,
       };
     });
 }

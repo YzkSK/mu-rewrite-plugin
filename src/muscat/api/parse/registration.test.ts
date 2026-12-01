@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { resolveRef } from "../driver/locator";
 import { parseRegistration } from "./registration";
 
-const card = (cls: string, name: string, code = "0000000001") =>
-  `<div class="${cls}"><div class="fontB">${name}</div><div>教員A</div><div><span>有明５－４０１</span><span>有明</span><span></span></div><div>${code}</div><div class="taniSu">2.0単位</div>
+// 教室の欄は実機どおり span 3 つ(教室・「／」・キャンパス)
+const card = (cls: string, name: string, code = "0000000001", room = "有明５－４０１") =>
+  `<div class="${cls}"><div class="fontB">${name}</div><div>教員A</div><div><span>${room}</span><span>／</span><span>オンライン</span></div><div>${code}</div><div class="taniSu">2.0単位</div>
    <span class="sign">オンライン</span><button type="button"><i class="fa fa-book"></i></button><button type="button"><span>削除</span></button></div>`;
 const cell = (cards: string[], add = false) =>
   `<td class="colYobi">${add ? `<div class="addBtnArea"><button type="button" class="btnAdd">追加</button></div>` : ""}<div class="jugyo-info">${cards.join("")}</div></td>`;
@@ -23,7 +24,7 @@ test("select: 火 1・2限に同じ授業、月 4限 no-delete", () => {
     grid([
       row(1, [cell([]), cell([card("jugyo-normal", "解析学")])]),
       row(2, [cell([]), cell([card("jugyo-normal", "解析学")], true)]),
-      row(4, [cell([card("jugyo-no-delete", "実験")]), cell([])]),
+      row(4, [cell([card("jugyo-no-delete", "実験", "0000000002", "未使用")]), cell([])]),
     ]),
   );
   const p = parseRegistration(d);
@@ -33,7 +34,7 @@ test("select: 火 1・2限に同じ授業、月 4限 no-delete", () => {
   const at = (day: number, period: number) => p.slots.find((s) => s.day === day && s.period === period)!;
   expect(at(1, 1).courses[0]).toMatchObject({ name: "解析学", teacher: "教員A", room: "有明５－４０１".normalize("NFKC"), code: "0000000001", credits: "2.0", signs: ["オンライン"], status: "registered" });
   expect(at(1, 2).courses[0]!.name).toBe("解析学");
-  expect(at(0, 4).courses[0]!.status).toBe("locked");
+  expect(at(0, 4).courses[0]).toMatchObject({ status: "locked", room: "オンライン" });
   expect(resolveRef(d, at(1, 2).addRef)?.classList.contains("btnAdd")).toBe(true);
   expect(at(1, 1).addRef).toBe("");
   expect(resolveRef(d, at(1, 1).courses[0]!.removeRef)?.textContent).toBe("削除");
@@ -55,12 +56,14 @@ test("未知のクラス jugyo-foo は registered にせず unknown", () => {
 
 test("不定期科目: 科目名・教員・削除と追加の ref(時間割の追加は数えない)", () => {
   const irregular = `<div id="funcForm:tabArea:gakkiT02:0:j_id_ep"><table><thead><tr><th>エラー</th><th>授業科目</th><th></th><th>教員氏名</th><th>教室</th></tr></thead>
-    <tbody><tr><td></td><td>0000000009 集中講義<span class="sign">複数回</span></td><td></td><td>教員B</td><td>未使用</td><td><button type="button"><span>削除</span></button></td></tr></tbody></table></div>
+    <tbody><tr><td></td><td>0000000009 集中講義<span class="sign">複数回</span></td><td></td><td>教員B</td><td>未使用</td><td><button type="button"><span>削除</span></button></td></tr>
+      <tr><td></td><td>0000000010 英語基礎</td><td></td><td>教員C</td><td>未使用</td><td></td></tr></tbody></table></div>
     <button type="button" id="funcForm:tabArea:gakkiT02:0:j_id_fk"><span>追加</span></button>`;
   const d = page(grid([row(1, [cell([], true)])]) + irregular);
   const p = parseRegistration(d);
   expect(p.irregular[0]).toMatchObject({ name: "集中講義", teacher: "教員B", code: "0000000009", status: "registered", signs: ["複数回"] });
   expect(p.irregular[0]!.removeRef).not.toBe("");
+  expect(p.irregular[1]).toMatchObject({ name: "英語基礎", status: "locked", removeRef: "" }); // 削除の無い行は変更不可
   expect(resolveRef(d, p.irregularAddRef)?.id).toBe("funcForm:tabArea:gakkiT02:0:j_id_fk");
 });
 
