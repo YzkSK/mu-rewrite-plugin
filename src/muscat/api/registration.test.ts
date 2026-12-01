@@ -47,10 +47,11 @@ test("toFinalCheck: 確認へ進んで「見込判定へ」があれば続けて
   const run = async (judge: string) => {
     const s = setup(`<form id="funcForm"><p>履修する授業を選択してください</p><button type="button" id="funcForm:ToFinalCheck">最終確認へ</button></form>`);
     const pressed: string[] = [];
-    // 最終確認へを押したら確認の段階のページに差し替わる
-    const core = { runLive: (op: Parameters<Core["runLive"]>[0]) => op({ doc: s.doc, drive: async (steps: DriveStep[]) => {
-      pressed.push(...steps.map((st) => resolveRef(s.doc, st.ref)!.id));
-      s.doc.body.innerHTML = confirm(judge);
+    // 最終確認へを押したら確認の段階の新しいページに差し替わる(runLive ごとに今のページを渡す)
+    let doc = s.doc;
+    const core = { runLive: (op: Parameters<Core["runLive"]>[0]) => op({ doc, drive: async (steps: DriveStep[]) => {
+      pressed.push(...steps.map((st) => resolveRef(doc, st.ref)!.id));
+      doc = new DOMParser().parseFromString(confirm(judge), "text/html");
       return "done";
     } } as never) } as unknown as Core;
     await toFinalCheck(core);
