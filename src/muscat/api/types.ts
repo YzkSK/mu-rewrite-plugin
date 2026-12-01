@@ -314,7 +314,7 @@ export type Grades = {
 /** 履修登録の段階。文が読めないとき(文言の変更・エラー画面)は unknown */
 export type RegStage = "notice" | "select" | "confirm" | "judge" | "done" | "unknown";
 /** 授業カードの状態。見たことのないクラスは registered にせず unknown */
-export type RegStatus = "registered" | "locked" | "selected" | "pending" | "error" | "unknown";
+export type RegStatus = "registered" | "locked" | "selected" | "pending" | "removing" | "error" | "unknown";
 export type RegCourse = { name: string; teacher: string; room: string; code: string; credits: string; signs: string[]; status: RegStatus; syllabusRef: string; removeRef: string };
 /** 時間割の 1 コマ。day は 0=月 */
 export type RegSlot = { day: number; period: number; courses: RegCourse[]; addRef: string };

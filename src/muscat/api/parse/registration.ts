@@ -11,7 +11,7 @@ const STAGE_SENTENCES: [string, RegStage][] = [
   ["履修する授業を選択してください", "select"],
 ];
 
-// 見たクラスは normal・kaktei・no-delete だけ。select・hozon・error は凡例からの推定(実機で未確認)
+// 実機で見たのは normal・kaktei・no-delete・select・hozon。error は凡例からの推定
 const STATUS_BY_CLASS: Record<string, RegStatus> = {
   "jugyo-normal": "registered",
   "jugyo-kaktei": "registered",
@@ -32,7 +32,11 @@ const numberIn = (s: string) => s.match(/[\d.]+/)?.[0] ?? "";
 const signsOf = (el: Element) => [...el.querySelectorAll(".sign")].map((s) => text(s) || s.getAttribute("title") || "").filter(Boolean);
 const syllabusRefOf = (el: Element) => refOf(el.querySelector(".fa-book")?.closest("button"));
 
-const statusOf = (el: Element): RegStatus => [...el.classList].map((c) => STATUS_BY_CLASS[c]).find(Boolean) ?? "unknown";
+const statusOf = (el: Element): RegStatus => {
+  const status = [...el.classList].map((c) => STATUS_BY_CLASS[c]).find(Boolean) ?? "unknown";
+  // 「最終確認へ」で保存した削除の下書きは、未確定のカードに仮削除の画像が付く
+  return status === "pending" && el.querySelector('img[src*="KariSakujyo"]') ? "removing" : status;
+};
 
 function parseCourse(card: Element): RegCourse {
   const teacher = card.querySelector(".fontB")?.nextElementSibling;

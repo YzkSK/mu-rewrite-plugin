@@ -11,11 +11,12 @@ const LOOK: Record<RegStatus, { box: string; tag?: { text: string; look: string 
   locked: { box: "border-border bg-muted" },
   selected: ADD,
   pending: ADD,
+  removing: { box: "border-input bg-muted", tag: { text: "削除", look: "border border-input bg-card text-muted-foreground" } },
   error: { box: "border-error bg-card", tag: { text: "エラー", look: "bg-error text-error-foreground" } },
   unknown: { box: "border-input bg-card", tag: { text: "?", look: "border border-input bg-muted text-muted-foreground" } },
 };
 
-/** カード上の札(追加・エラー・?)か、変更不可の鍵。登録済は何も出さない */
+/** カード上の札(追加・削除・エラー・?)か、変更不可の鍵。登録済は何も出さない */
 export function RegMark({ status }: { status: RegStatus }) {
   if (status === "locked") return <IconLock size={13} role="img" aria-label="変更不可" className="text-muted-foreground" />;
   const tag = LOOK[status].tag;

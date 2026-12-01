@@ -49,6 +49,12 @@ test("同じコマに 2 件 → 両方出す", () => {
   expect(p.slots[0]!.courses.map((c) => [c.name, c.status])).toEqual([["甲", "registered"], ["乙", "selected"]]);
 });
 
+test("未確定(hozon)に仮削除の画像が付けば removing、無ければ pending", () => {
+  const removing = card("jugyo-hozon", "甲", "0000000001").replace("</div>", `<img src="/x/Icon_KariSakujyo_jp.png.xhtml"></div>`);
+  const p = parseRegistration(page(grid([row(1, [cell([removing, card("jugyo-hozon", "乙", "0000000002")])])])));
+  expect(p.slots[0]!.courses.map((c) => [c.name, c.status])).toEqual([["甲", "removing"], ["乙", "pending"]]);
+});
+
 test("未知のクラス jugyo-foo は registered にせず unknown", () => {
   const p = parseRegistration(page(grid([row(1, [cell([card("jugyo-foo", "謎")])])])));
   expect(p.slots[0]!.courses[0]!.status).toBe("unknown");
