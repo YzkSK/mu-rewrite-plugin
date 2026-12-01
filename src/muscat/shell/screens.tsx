@@ -7,6 +7,7 @@ import { HealthInfoScreen } from "@/muscat/screens/health/HealthInfoScreen";
 import { HomeScreen } from "@/muscat/screens/home/HomeScreen";
 import { NewsScreen } from "@/muscat/screens/news/NewsScreen";
 import { RegistrationNoticeScreen } from "@/muscat/screens/registration/RegistrationNoticeScreen";
+import { RegistrationScreen } from "@/muscat/screens/registration/RegistrationScreen";
 import { RoomScreen } from "@/muscat/screens/room/RoomScreen";
 import { SafetyScreen } from "@/muscat/screens/safety/SafetyScreen";
 import { SettingsScreen } from "@/muscat/screens/settings/SettingsScreen";
@@ -41,5 +42,6 @@ export const SCREENS: Record<string, ScreenDef> = {
   // URL は bsa001 だが、見出しの画面コードは Ksa008
   Ksa008: { title: "教室予約(参照のみ)", render: (client, doc) => <RoomScreen client={client} doc={doc} /> },
   Pkx005: { title: "履修登録", render: (client, doc) => <RegistrationNoticeScreen client={client} doc={doc} /> },
+  Kmd004: { title: "履修登録", render: (client, doc) => <RegistrationScreen client={client} doc={doc} /> },
   Pky001: { title: "ホーム", render: (client, doc) => <HomeScreen client={client} doc={doc} /> },
 };
