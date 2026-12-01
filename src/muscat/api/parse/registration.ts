@@ -96,15 +96,28 @@ function parseIrregular(doc: Document): RegCourse[] {
     });
 }
 
-/** 「＜見出し＞」ごとの注意点。見出しと本文が同じ要素にあっても分ける */
+/** 要素の文字を <br> で行に分ける(実機の注意点は 1 つの span に <br> 区切りで全部入っている) */
+function linesOf(el: Element): string[] {
+  const lines = [""];
+  for (const n of el.childNodes) {
+    if (n.nodeName === "BR") lines.push("");
+    else lines[lines.length - 1] += n.textContent ?? "";
+  }
+  return lines.map(squash).filter(Boolean);
+}
+
+/** 「＜見出し＞」ごとの注意点。見出しと本文が同じ行にあっても分ける */
 function parseNotice(all: Element[]): RegistrationPage["notice"] {
   const start = all.findIndex((e) => text(e).includes("履修登録の注意点"));
   const out: RegistrationPage["notice"] = [];
   for (const e of start < 0 ? [] : all.slice(start + 1)) {
-    if (e.closest("button")) continue; // 「次へ」の文字
-    const head = text(e).match(/^＜(.+?)＞\s*(.*)$/);
-    if (head) out.push({ title: head[1]!, body: head[2] ? [head[2]] : [] });
-    else out.at(-1)?.body.push(text(e));
+    // 「次へ」の文字と、節の名前(「2.履修登録」)は本文ではない
+    if (e.closest("button") || e.classList.contains("kinou")) continue;
+    for (const line of linesOf(e)) {
+      const head = line.match(/^＜(.+?)＞\s*(.*)$/);
+      if (head) out.push({ title: head[1]!, body: head[2] ? [head[2]] : [] });
+      else out.at(-1)?.body.push(line);
+    }
   }
   return out;
 }

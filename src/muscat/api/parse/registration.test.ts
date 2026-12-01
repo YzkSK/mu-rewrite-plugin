@@ -81,7 +81,8 @@ test("段階: 4 つの文でそれぞれ、どれも無ければ unknown(エラ�
 test("notice: ＜…＞ ごとの注意点(funcForm の外の文字は入れない)と、transitionForm の「次へ」", () => {
   const d = new DOMParser().parseFromString(
     `<form id="transitionForm"><button type="button"><span>次へ</span></button></form>
-     <form id="funcForm"><h2>1.履修登録の注意点</h2><p>＜人数制限について＞</p><p>抽選です。</p><p>締切に注意。</p><p>＜取消について＞　取消は不可です。</p></form>
+     <form id="funcForm"><span class="kinou">1.履修登録の注意点</span><label><span>＜人数制限について＞ <br>抽選です。 <br>締切に注意。 <br><br></span></label>
+       <span class="kinou">2.履修登録</span><label><span>＜取消について＞　取消は不可です。</span></label></form>
      <form id="footerForm"><p>Copyright</p></form>`,
     "text/html",
   );
