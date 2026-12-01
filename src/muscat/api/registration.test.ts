@@ -65,6 +65,12 @@ test("submit(true): チェックが外れていれば枠を押してから提出
   expect(refs(same.steps, same.doc)).toEqual(["funcForm:submit"]);
 });
 
+test("submit: 変更があるのに元のページに授業が載っていなければ、突き合わせられないので提出しない", async () => {
+  const s = setup(judgePage(noMailBox(false)), DONE);
+  await expect(submitRegistration(s.core, false, { added: ["0000000002"], removed: [] })).rejects.toThrow("提出を止めました");
+  expect(s.steps).toEqual([]);
+});
+
 test("部品が無ければ ParseError で何も送らない", async () => {
   const noSubmit = setup(pageOf("提出ボタンをクリックしてください"));
   await expect(submitRegistration(noSubmit.core, false, NONE)).rejects.toThrow("提出");

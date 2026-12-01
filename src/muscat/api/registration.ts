@@ -71,9 +71,8 @@ export const toFinalCheck = async (core: Core, expected: RegDraft): Promise<void
   await press(core, ["select"], (r) => r.finalCheck, "最終確認へ", true);
   const p = await readRegistration(core);
   if (p.stage !== "confirm" && p.stage !== "judge") throw new NoticeError(p.message || "最終確認へ進めませんでした");
-  if (p.stage !== "confirm") return;
   if (!sameDraft(draftCodes(p), expected)) throw new NoticeError("元のページの変更内容が画面と違うため、止めました。内容を確かめ直してください");
-  if (p.refs.toJudge) await toJudge(core);
+  if (p.stage === "confirm" && p.refs.toJudge) await toJudge(core);
 };
 export const toJudge = (core: Core) => press(core, ["confirm"], (r) => r.toJudge, "見込判定へ", true);
 export const back = (core: Core) => press(core, ["confirm", "judge"], (r) => r.back, "授業の選択へ戻る");
@@ -146,8 +145,8 @@ export const cancelAdd = (core: Core): Promise<void> =>
 export const submitRegistration = async (core: Core, noMail: boolean, expected: RegDraft): Promise<void> => {
   await core.runLive(async (live) => {
     const p = fresh(live.doc, ["judge"], true);
-    // 授業が読めない画面では突き合わせられない(その場合は toFinalCheck で確かめ済み)
-    if (coursesOf(p).length > 0 && !sameDraft(draftCodes(p), expected)) {
+    // 突き合わせられない(授業が載っていない)ときも違うものとして止める
+    if (!sameDraft(draftCodes(p), expected)) {
       throw new NoticeError("提出しようとした内容が元のページと違うため、提出を止めました。内容を確かめ直してください");
     }
     const submit = clickLabeled(live.doc, p.refs.submit, "提出");
