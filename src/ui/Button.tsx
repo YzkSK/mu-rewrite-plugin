@@ -16,7 +16,7 @@ type Props = {
 
 export function Button({ children, onClick, variant = "primary", disabled, loading, label }: Props) {
   return (
-    <StarwindButton variant={variant === "danger" ? "outline" : variant} size="sm" onClick={onClick} disabled={disabled || loading} className={variant === "danger" ? "relative border-error text-error hover:text-error" : "relative"} aria-busy={loading || undefined} aria-label={label}>
+    <StarwindButton variant={variant === "danger" ? "outline" : variant} size="sm" onClick={onClick} disabled={disabled || loading} className={variant === "danger" ? "relative border-error! bg-card! text-error! hover:bg-error/5!" : "relative"} aria-busy={loading || undefined} aria-label={label}>
       {loading ? (
         <>
           <span className="invisible">{children}</span>
