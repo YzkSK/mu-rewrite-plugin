@@ -1,4 +1,4 @@
-import type { RegCourse, RegistrationPage, RegSlot, RegStage, RegStatus } from "../types";
+import type { RegCandidates, RegCourse, RegistrationPage, RegSlot, RegStage, RegStatus } from "../types";
 import { squash } from "./genericControls";
 import { buttonByText, refOf } from "./liveFields";
 import { roomOf } from "./timetable";
@@ -32,6 +32,8 @@ const numberIn = (s: string) => s.match(/[\d.]+/)?.[0] ?? "";
 const signsOf = (el: Element) => [...el.querySelectorAll(".sign")].map((s) => text(s) || s.getAttribute("title") || "").filter(Boolean);
 const syllabusRefOf = (el: Element) => refOf(el.querySelector(".fa-book")?.closest("button"));
 
+const statusOf = (el: Element): RegStatus => [...el.classList].map((c) => STATUS_BY_CLASS[c]).find(Boolean) ?? "unknown";
+
 function parseCourse(card: Element): RegCourse {
   const teacher = card.querySelector(".fontB")?.nextElementSibling;
   const spans = teacher?.nextElementSibling?.querySelectorAll("span") ?? [];
@@ -42,7 +44,7 @@ function parseCourse(card: Element): RegCourse {
     code: [...card.querySelectorAll("div")].map(text).find((t) => /^\d{10}$/.test(t)) ?? "",
     credits: numberIn(text(card.querySelector(".taniSu"))),
     signs: signsOf(card),
-    status: [...card.classList].map((c) => STATUS_BY_CLASS[c]).find(Boolean) ?? "unknown",
+    status: statusOf(card),
     syllabusRef: syllabusRefOf(card),
     removeRef: refOf(buttonByText(card, "削除")),
   };
@@ -66,36 +68,65 @@ function parseSlots(doc: Document): RegSlot[] {
   });
 }
 
-/** 不定期科目の表。列は見出しの文字で探す(印の列などで位置がずれるため) */
+/** データ表の行。列は見出しの文字で探す(印の列などで位置がずれるため) */
+function tableRows(table: Element | null | undefined) {
+  const heads = [...(table?.querySelectorAll("thead th") ?? [])].map(text);
+  const rows = [...(table?.querySelectorAll("tbody tr:not(.ui-datatable-empty-message)") ?? [])].filter((tr) => tr.querySelector("td"));
+  return rows.map((tr) => {
+    const tds = [...tr.querySelectorAll(":scope > td")];
+    return { tr, cell: (label: string) => tds[heads.findIndex((h) => h.includes(label))] };
+  });
+}
+
+/** 授業科目・教員・教室・単位の列。授業科目のセルは「コード 科目名」+ 札 + シラバスのボタン */
+function courseCells(cell: (label: string) => Element | undefined) {
+  const title = cell("授業科目")?.cloneNode(true) as Element | undefined;
+  title?.querySelectorAll(".sign, button").forEach((n) => n.remove()); // 札とボタンの文字は科目名ではない
+  const m = text(title).match(/^(?:(\d{10})\s*)?(.*)$/);
+  return {
+    name: m?.[2] ?? "",
+    teacher: text(cell("教員")),
+    room: roomOf(text(cell("教室")), text(cell("キャンパス"))),
+    code: m?.[1] ?? "",
+    credits: numberIn(text(cell("単位"))),
+  };
+}
+
+/** 不定期科目の表 */
 function parseIrregular(doc: Document): RegCourse[] {
   // id の j_id_* は変わりうるので、時間割と同じ枠にある「授業科目」の列のデータ表で探す(「授業を選択」タブの一覧は別の枠)
   const scope = doc.querySelector("table.classTable")?.closest(".ui-tabs-panel") ?? doc;
   const table = [...scope.querySelectorAll(".ui-datatable")].find((t) => [...t.querySelectorAll("thead th")].some((th) => text(th).includes("授業科目")));
-  const heads = [...(table?.querySelectorAll("thead th") ?? [])].map(text);
-  const col = (label: string) => heads.findIndex((h) => h.includes(label));
-  return [...(table?.querySelectorAll("tbody tr:not(.ui-datatable-empty-message)") ?? [])]
-    .filter((tr) => tr.querySelector("td"))
-    .map((tr) => {
-      const tds = [...tr.querySelectorAll(":scope > td")];
-      const cell = (label: string) => tds[col(label)];
-      const title = cell("授業科目")?.cloneNode(true) as Element | undefined;
-      title?.querySelectorAll(".sign, button").forEach((n) => n.remove()); // 札とボタンの文字は科目名ではない
-      const m = text(title).match(/^(?:(\d{10})\s*)?(.*)$/);
-      const error = cell("エラー");
-      const removeRef = refOf(buttonByText(tr, "削除"));
-      return {
-        name: m?.[2] ?? "",
-        teacher: text(cell("教員")),
-        room: roomOf(text(cell("教室")), text(cell("キャンパス"))),
-        code: m?.[1] ?? "",
-        credits: numberIn(text(cell("単位"))),
-        signs: signsOf(tr),
-        // 表には状態のクラスが無い。削除できない行は変更不可(実機の英語基礎C)
-        status: error && (text(error) || error.querySelector("i, img")) ? "error" : removeRef ? "registered" : "locked",
-        syllabusRef: syllabusRefOf(tr),
-        removeRef,
-      };
-    });
+  return tableRows(table).map(({ tr, cell }) => {
+    const error = cell("エラー");
+    const removeRef = refOf(buttonByText(tr, "削除"));
+    return {
+      ...courseCells(cell),
+      signs: signsOf(tr),
+      // 表には状態のクラスが無い。削除できない行は変更不可(実機の英語基礎C)
+      status: error && (text(error) || error.querySelector("i, img")) ? "error" : removeRef ? "registered" : "locked",
+      syllabusRef: syllabusRefOf(tr),
+      removeRef,
+    };
+  });
+}
+
+/**
+ * 追加の小窓(kmd00403:dialog)の候補。開いていなければ null。
+ * 副作用: 操作する要素に data-mu-ref を付ける
+ */
+export function parseRegCandidates(doc: Document): RegCandidates | null {
+  const dialog = doc.getElementById("kmd00403:dialog");
+  if (dialog?.getAttribute("aria-hidden") !== "false") return null;
+  return {
+    title: text(dialog.querySelector(".listTitle")),
+    list: tableRows(dialog.querySelector('.ui-datatable[id$="jugyoList"]')).map(({ tr, cell }) => {
+      const box = tr.querySelector(".ui-chkbox-box");
+      return { ...courseCells(cell), checked: !!box?.classList.contains("ui-state-active"), status: statusOf(tr), boxRef: refOf(box) };
+    }),
+    confirmRef: refOf(buttonByText(dialog, "確定")),
+    closeRef: refOf(dialog.querySelector(".ui-dialog-titlebar-close")),
+  };
 }
 
 /** 要素の文字を <br> で行に分ける(実機の注意点は 1 つの span に <br> 区切りで全部入っている) */

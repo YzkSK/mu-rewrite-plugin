@@ -318,6 +318,9 @@ export type RegStatus = "registered" | "locked" | "selected" | "pending" | "erro
 export type RegCourse = { name: string; teacher: string; room: string; code: string; credits: string; signs: string[]; status: RegStatus; syllabusRef: string; removeRef: string };
 /** 時間割の 1 コマ。day は 0=月 */
 export type RegSlot = { day: number; period: number; courses: RegCourse[]; addRef: string };
+/** 追加の小窓の 1 行。checked は今そのコマにある授業、boxRef は選択の枠 */
+export type RegCandidate = { name: string; teacher: string; room: string; code: string; credits: string; checked: boolean; status: RegStatus; boxRef: string };
+export type RegCandidates = { title: string; list: RegCandidate[]; confirmRef: string; closeRef: string };
 export type RegistrationPage = {
   stage: RegStage;
   term: string;

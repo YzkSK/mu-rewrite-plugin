@@ -1,6 +1,63 @@
 import type { Core } from "./core";
-import { parseRegistration } from "./parse/registration";
-import type { RegistrationPage } from "./types";
+import type { DriveStep } from "./driver/drive";
+import { resolveRef } from "./driver/locator";
+import { ParseError } from "./errors";
+import { parseRegCandidates, parseRegistration } from "./parse/registration";
+import type { RegCandidates, RegistrationPage } from "./types";
 
 /** 生きたページの履修登録を読む。操作は press や操作名で、読んだ結果の ref を使う */
 export const readRegistration = (core: Core): Promise<RegistrationPage> => core.runLive(async (live) => parseRegistration(live.doc));
+
+const click = (ref: string): DriveStep => ({ kind: "click", ref });
+
+const need = <T>(v: T | null | undefined | "", what: string): T => {
+  if (!v) throw new ParseError(`履修登録の${what}がありません`);
+  return v;
+};
+
+/** 同じ複製を読み直して手順を作り、1 回で drive する(読んだ時から描き直されていても ref が外れない) */
+const drive = (core: Core, build: (p: RegistrationPage, doc: Document) => DriveStep[]): Promise<void> =>
+  core.runLive(async (live) => {
+    await live.drive(build(parseRegistration(live.doc), live.doc));
+  });
+
+/** 画面下のボタン 1 つを押す */
+const press = (core: Core, ref: (refs: RegistrationPage["refs"]) => string, what: string) => drive(core, (p) => [click(need(ref(p.refs), what))]);
+
+export const next = (core: Core) => press(core, (r) => r.next, "「次へ」ボタン");
+export const toFinalCheck = (core: Core) => press(core, (r) => r.finalCheck, "「最終確認へ」ボタン");
+export const toJudge = (core: Core) => press(core, (r) => r.toJudge, "「見込判定へ」ボタン");
+export const back = (core: Core) => press(core, (r) => r.back, "「授業の選択へ戻る」ボタン");
+/** ページ内の確認は画面が先に出す。確認つきの通信は vdrive が data-pfconfirmcommand から送る */
+export const resetRegistration = (core: Core) => press(core, (r) => r.reset, "「操作リセットする」ボタン");
+
+export const removeCourse = (core: Core, removeRef: string) => drive(core, () => [click(need(removeRef, "削除ボタン"))]);
+
+/** コマの「追加」で小窓を開き、候補を読む */
+export const openAdd = (core: Core, addRef: string): Promise<Pick<RegCandidates, "title" | "list">> =>
+  core.runLive(async (live) => {
+    await live.drive([click(need(addRef, "追加ボタン"))]);
+    const { title, list } = need(parseRegCandidates(live.doc), "追加の小窓");
+    return { title, list };
+  });
+
+/** checked は boxRef → 入れたい状態。今と違う枠だけ押して「確定」(小窓は閉じる) */
+export const chooseCandidates = (core: Core, checked: Record<string, boolean>): Promise<void> =>
+  core.runLive(async (live) => {
+    const c = need(parseRegCandidates(live.doc), "追加の小窓");
+    const flips = c.list.filter((r) => r.boxRef && (checked[r.boxRef] ?? r.checked) !== r.checked).map((r) => click(r.boxRef));
+    await live.drive([...flips, click(need(c.confirmRef, "確定ボタン"))]);
+  });
+
+export const cancelAdd = (core: Core): Promise<void> =>
+  core.runLive(async (live) => {
+    await live.drive([click(need(need(parseRegCandidates(live.doc), "追加の小窓").closeRef, "閉じるボタン"))]);
+  });
+
+/** 「確認メールを配信しない」の今の状態が noMail と違うときだけ枠を押してから提出 */
+export const submitRegistration = (core: Core, noMail: boolean): Promise<void> =>
+  drive(core, (p, doc) => {
+    const submit = click(need(p.refs.submit, "「提出」ボタン"));
+    const now = !!resolveRef(doc, p.noMailRef)?.classList.contains("ui-state-active");
+    return now === noMail ? [submit] : [click(need(p.noMailRef, "「確認メールを配信しない」のチェック")), submit];
+  });
