@@ -310,3 +310,27 @@ export type Grades = {
   /** 出力ボタンがある種類 */
   exports: ExportKind[];
 };
+
+/** 履修登録の段階。文が読めないとき(文言の変更・エラー画面)は unknown */
+export type RegStage = "notice" | "select" | "confirm" | "judge" | "done" | "unknown";
+/** 授業カードの状態。見たことのないクラスは registered にせず unknown */
+export type RegStatus = "registered" | "locked" | "selected" | "pending" | "error" | "unknown";
+export type RegCourse = { name: string; teacher: string; room: string; code: string; credits: string; signs: string[]; status: RegStatus; syllabusRef: string; removeRef: string };
+/** 時間割の 1 コマ。day は 0=月 */
+export type RegSlot = { day: number; period: number; courses: RegCourse[]; addRef: string };
+export type RegistrationPage = {
+  stage: RegStage;
+  term: string;
+  termCredits: string;
+  totalCredits: string;
+  /** 段階の一文(エラー文もここ) */
+  message: string;
+  /** notice のときだけ */
+  notice: { title: string; body: string[] }[];
+  slots: RegSlot[];
+  irregular: RegCourse[];
+  irregularAddRef: string;
+  judge: { title: string; result: string } | null;
+  noMailRef: string;
+  refs: { next: string; finalCheck: string; reset: string; toJudge: string; back: string; submit: string };
+};

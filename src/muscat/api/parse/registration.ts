@@ -1,0 +1,155 @@
+import type { RegCourse, RegistrationPage, RegSlot, RegStage, RegStatus } from "../types";
+import { squash } from "./genericControls";
+import { buttonByText, refOf } from "./liveFields";
+import { roomOf } from "./timetable";
+
+// 段階は本文の文で見分ける。文言が変わったら unknown にして、画面は汎用画面へ戻す
+const STAGE_SENTENCES: [string, RegStage][] = [
+  ["履修登録が完了しました", "done"],
+  ["提出ボタンをクリックしてください", "judge"],
+  ["見込判定へ進んでください", "confirm"],
+  ["履修する授業を選択してください", "select"],
+];
+
+// 見たクラスは normal・kaktei・no-delete だけ。select・hozon・error は凡例からの推定(実機で未確認)
+const STATUS_BY_CLASS: Record<string, RegStatus> = {
+  "jugyo-normal": "registered",
+  "jugyo-kaktei": "registered",
+  "jugyo-no-delete": "locked",
+  "jugyo-select": "selected",
+  "jugyo-hozon": "pending",
+  "jugyo-error": "error",
+};
+
+const text = (el: Element | null | undefined) => squash(el?.textContent);
+
+/** 文字のある、子が改行だけの要素(文の位置を探す) */
+const leaves = (root: ParentNode) =>
+  [...root.querySelectorAll("*")].filter((e) => !e.matches("script, style") && [...e.children].every((c) => c.tagName === "BR") && text(e));
+
+const numberIn = (s: string) => s.match(/[\d.]+/)?.[0] ?? "";
+
+const signsOf = (el: Element) => [...el.querySelectorAll(".sign")].map((s) => text(s) || s.getAttribute("title") || "").filter(Boolean);
+const syllabusRefOf = (el: Element) => refOf(el.querySelector(".fa-book")?.closest("button"));
+
+function parseCourse(card: Element): RegCourse {
+  const teacher = card.querySelector(".fontB")?.nextElementSibling;
+  const spans = teacher?.nextElementSibling?.querySelectorAll("span") ?? [];
+  return {
+    name: text(card.querySelector(".fontB")),
+    teacher: text(teacher),
+    room: roomOf(text(spans[0]), text(spans[1])),
+    code: [...card.querySelectorAll("div")].map(text).find((t) => /^\d{10}$/.test(t)) ?? "",
+    credits: numberIn(text(card.querySelector(".taniSu"))),
+    signs: signsOf(card),
+    status: [...card.classList].map((c) => STATUS_BY_CLASS[c]).find(Boolean) ?? "unknown",
+    syllabusRef: syllabusRefOf(card),
+    removeRef: refOf(buttonByText(card, "削除")),
+  };
+}
+
+/** コマの授業カード。同じコマに複数あるので全部読む */
+const cardsOf = (cell: Element) =>
+  [...cell.querySelectorAll(".jugyo-info > *")].filter((c) => [...c.classList].some((k) => k.startsWith("jugyo-")));
+
+function parseSlots(doc: Document): RegSlot[] {
+  const rows = doc.querySelectorAll("table.classTable tbody tr");
+  return [...rows].flatMap((tr) => {
+    const period = parseInt(text(tr.querySelector("td.colJigen")), 10);
+    if (!Number.isFinite(period)) return [];
+    return [...tr.querySelectorAll("td.colYobi")].map((cell, day) => ({
+      day,
+      period,
+      courses: cardsOf(cell).map(parseCourse),
+      addRef: refOf(cell.querySelector(".addBtnArea button.btnAdd")),
+    }));
+  });
+}
+
+/** 不定期科目の表。列は見出しの文字で探す(印の列などで位置がずれるため) */
+function parseIrregular(doc: Document): RegCourse[] {
+  const table = doc.querySelector('[id$=":j_id_ep"]');
+  const heads = [...(table?.querySelectorAll("thead th") ?? [])].map(text);
+  const col = (label: string) => heads.findIndex((h) => h.includes(label));
+  return [...(table?.querySelectorAll("tbody tr:not(.ui-datatable-empty-message)") ?? [])]
+    .filter((tr) => tr.querySelector("td"))
+    .map((tr) => {
+      const tds = [...tr.querySelectorAll(":scope > td")];
+      const cell = (label: string) => tds[col(label)];
+      const title = cell("授業科目")?.cloneNode(true) as Element | undefined;
+      title?.querySelectorAll(".sign, button").forEach((n) => n.remove()); // 札とボタンの文字は科目名ではない
+      const m = text(title).match(/^(?:(\d{10})\s*)?(.*)$/);
+      const error = cell("エラー");
+      return {
+        name: m?.[2] ?? "",
+        teacher: text(cell("教員")),
+        room: roomOf(text(cell("教室")), text(cell("キャンパス"))),
+        code: m?.[1] ?? "",
+        credits: numberIn(text(cell("単位"))),
+        signs: signsOf(tr),
+        status: error && (text(error) || error.querySelector("i, img")) ? "error" : "registered",
+        syllabusRef: syllabusRefOf(tr),
+        removeRef: refOf(buttonByText(tr, "削除")),
+      };
+    });
+}
+
+/** 「＜見出し＞」ごとの注意点。見出しと本文が同じ要素にあっても分ける */
+function parseNotice(all: Element[]): RegistrationPage["notice"] {
+  const start = all.findIndex((e) => text(e).includes("履修登録の注意点"));
+  const out: RegistrationPage["notice"] = [];
+  for (const e of start < 0 ? [] : all.slice(start + 1)) {
+    if (e.closest("button")) continue; // 「次へ」の文字
+    const head = text(e).match(/^＜(.+?)＞\s*(.*)$/);
+    if (head) out.push({ title: head[1]!, body: head[2] ? [head[2]] : [] });
+    else out.at(-1)?.body.push(text(e));
+  }
+  return out;
+}
+
+/** 「確認メールを配信しない」のチェックの枠。文字に一番近い、枠のある祖先から探す */
+function noMailBox(label: Element | undefined) {
+  for (let p = label?.parentElement; p; p = p.parentElement) {
+    const box = p.querySelector(".ui-chkbox-box");
+    if (box) return box;
+  }
+  return null;
+}
+
+/**
+ * 履修登録(Pkx005 注意点 / Kmd004 授業の選択〜完了)。
+ * 副作用: 操作する要素に data-mu-ref を付ける
+ */
+export function parseRegistration(doc: Document): RegistrationPage {
+  const all = leaves(doc.body);
+  const sentence = STAGE_SENTENCES.find(([s]) => all.some((e) => text(e).includes(s)));
+  const notice = parseNotice(all);
+  const stage: RegStage = sentence ? sentence[1] : notice.length ? "notice" : "unknown";
+  const message = sentence ? text(all.find((e) => text(e).includes(sentence[0]))) : text(doc.querySelector(".ui-messages-error, .ui-messages-fatal, .ui-message-error"));
+  const page = squash(doc.body.textContent);
+  const judgeAt = all.findIndex((e) => text(e).includes("【進級見込判定結果】"));
+  const byId = (id: string) => refOf(doc.getElementById(id));
+  return {
+    stage,
+    term: page.match(/\d{4}年度\s*\d+学期/)?.[0] ?? "",
+    termCredits: page.match(/合計単位\s*([\d.]+)/)?.[1] ?? "",
+    totalCredits: page.match(/履修中単位数合計\s*([\d.]+)/)?.[1] ?? "",
+    message,
+    notice,
+    slots: parseSlots(doc),
+    irregular: parseIrregular(doc),
+    // 「追加」は時間割のカードと小窓にもあるので、表の外のものだけ
+    irregularAddRef: refOf([...doc.querySelectorAll("button")].find((b) => text(b) === "追加" && !b.closest(".classTable, .ui-dialog"))),
+    judge: judgeAt < 0 ? null : { title: text(all[judgeAt]), result: text(all[judgeAt + 1]) },
+    noMailRef: refOf(noMailBox(all.find((e) => text(e).includes("確認メールを配信しない")))),
+    // id の j_id_* は変わりうるので、安定した 3 つ以外はボタンの文字で探す
+    refs: {
+      next: refOf(buttonByText(doc.getElementById("transitionForm") ?? doc, "次へ")),
+      finalCheck: byId("funcForm:ToFinalCheck"),
+      reset: refOf(buttonByText(doc, "操作リセットする")),
+      toJudge: byId("funcForm:ToMkmHantei"),
+      back: refOf(buttonByText(doc, "授業の選択へ戻る")),
+      submit: byId("funcForm:submit"),
+    },
+  };
+}
