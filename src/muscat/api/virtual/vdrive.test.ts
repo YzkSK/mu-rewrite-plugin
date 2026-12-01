@@ -271,6 +271,35 @@ test("DataTable の 1 行だけ選ぶ表(ラジオ): 選んだ行に置き換え
   expect([...d.querySelectorAll("tr.ui-state-highlight")].map((r) => r.getAttribute("data-rk"))).toEqual(["22"]);
 });
 
+test("DataTable の行選択に behavior がある表: 選ぶ・外すで rowSelectCheckbox / rowUnselectCheckbox を送る。応答で閉じた小窓は close も送る", async () => {
+  const T = "funcForm:jugyoList";
+  const box = (rk: string) => `<tr data-rk="${rk}"><td class="ui-selection-column"><div class="ui-chkbox"><div class="ui-helper-hidden-accessible"><input type="checkbox"></div><div class="ui-chkbox-box" id="box${rk}"></div></div></td></tr>`;
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><input type="hidden" name="jakarta.faces.ViewState" value="vs1">
+    <div id="dlgX" class="ui-dialog" aria-hidden="false"><div id="${T}" class="ui-datatable"><table><tbody>${box("2026|1")}</tbody></table><input type="hidden" id="${T}_selection" name="${T}_selection" value=""></div></div>
+    <button id="funcForm:ok" type="button" onclick="${AB()}">確定</button></form>
+    ${cw("DataTable", T, `,behaviors:{${behavior("rowSelectCheckbox", T, `u:"${T}"`)},${behavior("rowUnselectCheckbox", T, `u:"${T}"`)}}`)}
+    ${cw("Dialog", "dlgX", `,behaviors:{close:function(ext,event){PrimeFaces.ab({s:"dlgX",e:"close",f:"funcForm",p:"dlgX",u:"funcForm:out"},ext);}}`).replace("w_dlgX", "dlgXVar")}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  const closing = `<partial-response><changes><update id="j_id__v_0:jakarta.faces.ViewState:1"><![CDATA[vs2]]></update></changes><eval><![CDATA[PF('dlgXVar').hide();]]></eval></partial-response>`;
+  const io = { post: async (_k: string, req: Req) => (sent.push(req), req.body.get("jakarta.faces.source") === "funcForm:go" ? closing : OK), page: async () => {} };
+  const click = (id: string) => vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById(id)!) }], io);
+  await click("box2026|1");
+  expect(sent[0]!.body.get("jakarta.faces.behavior.event")).toBe("rowSelectCheckbox");
+  expect(sent[0]!.body.get(`${T}_instantSelection`)).toBe("2026|1");
+  expect(sent[0]!.body.get(`${T}_selection`)).toBe("2026|1");
+  await click("box2026|1");
+  expect(sent[1]!.body.get("jakarta.faces.behavior.event")).toBe("rowUnselectCheckbox");
+  expect(sent[1]!.body.get(`${T}_instantUnselection`)).toBe("2026|1");
+  await click("funcForm:ok");
+  expect(sent).toHaveLength(4);
+  expect(sent[3]!.body.get("jakarta.faces.source")).toBe("dlgX");
+  expect(sent[3]!.body.get("jakarta.faces.behavior.event")).toBe("close");
+});
+
 const TBL = "funcForm:jinjiListMd4";
 const tableDoc = () =>
   new DOMParser().parseFromString(

@@ -172,11 +172,20 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
     const text = await io.post("partial", req);
     if (text === null) throw new StateLostError("MUSCAT が応答しません");
     sent = true;
+    const openIds = [...doc.querySelectorAll(".ui-dialog")].filter((d) => d.getAttribute("aria-hidden") === "false").map((d) => d.id);
     applyResponse(doc, text, cfg.onco, ext?.table, (next) => {
       setBase(next, req.url); // 元のブラウザもこの URL で新しい画面になる。相対の action はここが基準
       replaced = true; // 画面ごと替わった(ViewRoot)。これまでの Document への続きの手順はやめる
       io.replace?.(next);
     });
+    if (replaced) return;
+    // 応答で小窓が閉じたら、元の画面は閉じた小窓の close の behavior を続けて送る(時間割・単位の描き直し。実機で記録)。✕ で閉じる場合は closeDialog が送る
+    const widgets = scanWidgets(doc);
+    for (const id of openIds) {
+      const dlg = doc.getElementById(id);
+      const close = dlg?.getAttribute("aria-hidden") === "true" ? behaviorOf(widgets, id, "close") : null;
+      if (close) await sendAb(close, dlg!);
+    }
   }
 
   const findAction = (el: HTMLElement, widgets: Map<string, Widget>) => findActionIn(doc, el, widgets);
@@ -277,6 +286,12 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
     await sendAb({ ...base, s: id, p: id, u: id, rv: true }, table, { params, table: { id, first: page * rows, rows } });
   }
 
+  /** 行を選んだ・外したときの表の behavior を送る。無い表(個人設定のメールアドレスなど)は通信しない */
+  async function rowBehavior(table: Element, event: string, name: string, key: string) {
+    const cfg = behaviorOf(scanWidgets(doc), table.id, event);
+    if (cfg) await sendAb(cfg, table, { params: [[name, key]] });
+  }
+
   async function click(el: HTMLElement, hop = 0): Promise<void> {
     // a) 小窓の ✕。b) 確認の小窓の中は拡張側で確認済みなので何もしない(守られたボタンの通信は、そのボタンを押したときに送る)
     const x = el.closest(".ui-dialog-titlebar-close");
@@ -313,6 +328,7 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
     }
     // e) DataTable の行を選ぶチェック: 元の PrimeFaces は通信せず、隠し項目 <表の id>_selection に行の data-rk を足し引きする
     // (個人設定のメールアドレスの削除で実機の記録と照合。これが空だと「削除対象を一覧から選択してください」になる)
+    // 表に rowSelectCheckbox などの behavior があるときだけ、そのあと部分更新も送る(履修登録の「授業の追加」で実機で記録)
     const row = el.closest("td.ui-selection-column")?.closest("tr[data-rk]");
     const table = row?.closest(".ui-datatable");
     if (row && table) {
@@ -328,7 +344,7 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
           r.classList.toggle("ui-state-highlight", r === row);
           r.setAttribute("aria-selected", String(r === row));
         }
-        return;
+        return rowBehavior(table, "rowSelectRadio", `${table.id}_instantSelection`, key);
       }
       const keys = hiddenValue(doc, name).split(",").filter((k) => k && k !== key);
       const on = box ? !box.checked : !hiddenValue(doc, name).split(",").includes(key); // 枠の今の状態から切り替え、隠し項目をそれに合わせる
@@ -336,7 +352,8 @@ export async function vdrive(doc: Document, steps: DriveStep[], io: { post: Post
       if (box) setCheck(box, on);
       row.classList.toggle("ui-state-highlight", on);
       row.setAttribute("aria-selected", String(on));
-      return;
+      // PrimeFaces は外すとき _instantUnselection に行の鍵を入れる
+      return rowBehavior(table, on ? "rowSelectCheckbox" : "rowUnselectCheckbox", `${table.id}_${on ? "instantSelection" : "instantUnselection"}`, key);
     }
     // f) 枠・ボタンの下の input を切り替える
     const input = inputOf(el);
