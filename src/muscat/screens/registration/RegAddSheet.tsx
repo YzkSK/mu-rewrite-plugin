@@ -1,0 +1,44 @@
+import { useState } from "react";
+import type { RegCandidates } from "@/muscat/api/types";
+import { Button } from "@/ui/Button";
+import { Checkbox } from "@/ui/Checkbox";
+import { RegMark } from "./RegCard";
+import { RegSheet } from "./RegSheet";
+
+type Props = {
+  candidates: Pick<RegCandidates, "title" | "list">;
+  busy: boolean;
+  /** boxRef → 入れたい状態 */
+  onConfirm: (checked: Record<string, boolean>) => void;
+  onCancel: () => void;
+};
+
+/** コマの候補をチェックで選ぶシート。チェック済み = 今そのコマにある授業 */
+export function RegAddSheet({ candidates, busy, onConfirm, onCancel }: Props) {
+  const [checked, setChecked] = useState(() => Object.fromEntries(candidates.list.map((r) => [r.boxRef, r.checked])));
+  return (
+    <RegSheet
+      title={candidates.title || "授業を追加"}
+      onClose={onCancel}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" disabled={busy} onClick={onCancel}>やめる</Button>
+          <Button disabled={busy} onClick={() => onConfirm(checked)}>確定</Button>
+        </div>
+      }
+    >
+      {candidates.list.length === 0 && <p className="m-0 text-sm text-muted-foreground">このコマに選べる授業はありません</p>}
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {candidates.list.map((r) => (
+          <li key={r.boxRef || r.code} className="flex items-start gap-2 rounded-[4px] border border-border bg-card p-2.5">
+            <Checkbox label={r.name} checked={checked[r.boxRef] ?? r.checked} disabled={busy || !r.boxRef} onChange={(v) => setChecked((s) => ({ ...s, [r.boxRef]: v }))} />
+            <div className="flex min-w-0 flex-col gap-0.5 text-[11.5px] text-muted-foreground">
+              <RegMark status={r.status} />
+              <span>{[r.teacher, r.room, r.credits && `${r.credits} 単位`].filter(Boolean).join(" · ")}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </RegSheet>
+  );
+}

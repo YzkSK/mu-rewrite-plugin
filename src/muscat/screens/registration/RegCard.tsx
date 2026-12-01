@@ -22,14 +22,22 @@ export function RegMark({ status }: { status: RegStatus }) {
   return tag ? <span className={`${TAG} ${tag.look}`} title={status === "unknown" ? "状態を読み取れませんでした" : undefined}>{tag.text}</span> : null;
 }
 
-/** 授業 1 件のカード。札・科目名・「教員 · 教室」だけ */
-export function RegCard({ course, className = "", style }: { course: RegCourse; className?: string; style?: CSSProperties }) {
+type CardProps = { course: RegCourse; className?: string; style?: CSSProperties; onClick?: () => void; disabled?: boolean };
+
+/** 授業 1 件のカード。札・科目名・「教員 · 教室」だけ。onClick があれば押せる(詳細を開く) */
+export function RegCard({ course, className = "", style, onClick, disabled }: CardProps) {
   const sub = [course.teacher, course.room].filter(Boolean).join(" · ");
-  return (
-    <div style={style} className={`flex min-w-0 flex-col items-start gap-0.5 rounded-[4px] border px-2 py-1.5 text-left ${LOOK[course.status].box} ${className}`}>
+  const look = `flex min-w-0 flex-col items-start gap-0.5 rounded-[4px] border px-2 py-1.5 text-left ${LOOK[course.status].box} ${className}`;
+  const body = (
+    <>
       <RegMark status={course.status} />
       <b className="break-words text-[13px] leading-[1.35]">{course.name}</b>
       {sub && <span className="text-[11.5px] text-muted-foreground">{sub}</span>}
-    </div>
+    </>
+  );
+  return onClick ? (
+    <button type="button" style={style} disabled={disabled} onClick={onClick} className={`${look} cursor-pointer text-foreground`}>{body}</button>
+  ) : (
+    <div style={style} className={look}>{body}</div>
   );
 }

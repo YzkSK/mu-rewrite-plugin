@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { RegSlot } from "@/muscat/api/types";
+import type { RegCourse, RegSlot } from "@/muscat/api/types";
 import { DAYS, START, todayOf } from "../timetable/period";
 import { RegCard } from "./RegCard";
 import { mergeSlots, type RegBlock } from "./mergeSlots";
@@ -19,7 +19,12 @@ function layout(blocks: RegBlock[]) {
   return { placed, lanes, first };
 }
 
-function Table({ blocks, periods }: { blocks: RegBlock[]; periods: number[] }) {
+type Handlers = { slots: RegSlot[]; onAdd: (addRef: string) => void; onOpen: (course: RegCourse) => void; disabled: boolean };
+
+const slotAt = (slots: RegSlot[], day: number, period: number) => slots.find((s) => s.day === day && s.period === period);
+const PLUS = "grid cursor-pointer place-items-center border-0 bg-transparent text-muted-foreground disabled:cursor-default";
+
+function Table({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: RegBlock[]; periods: number[] } & Handlers) {
   const { placed, lanes, first } = layout(blocks);
   const rowOf = (p: number) => periods.indexOf(p) + 2; // 1 行目は曜日の見出し
   return (
@@ -44,12 +49,27 @@ function Table({ blocks, periods }: { blocks: RegBlock[]; periods: number[] }) {
           </div>
         ))}
         {periods.flatMap((p) =>
-          DAYS.map((d, i) => <div key={`${p}${d}`} className="border-b border-l border-border/60" style={{ gridRow: rowOf(p), gridColumn: `${first[i]} / span ${lanes[i]}` }} />),
+          DAYS.map((d, i) => {
+            const at = { gridRow: rowOf(p), gridColumn: `${first[i]} / span ${lanes[i]}` };
+            const slot = slotAt(slots, i, p);
+            const bg = "border-b border-l border-border/60";
+            if (!slot?.addRef) return <div key={`${p}${d}`} className={bg} style={at} />;
+            // 空きコマはコマ全体が「追加」。授業のあるコマは隅の「+」だけ(カードが上に乗るため)
+            return slot.courses.length === 0 ? (
+              <button key={`${p}${d}`} type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${bg} ${PLUS} text-lg`} style={at}>+</button>
+            ) : (
+              <div key={`${p}${d}`} className={`${bg} pointer-events-none z-[2] flex justify-end p-0.5`} style={at}>
+                <button type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${PLUS} pointer-events-auto size-5 self-start rounded-[2px] bg-card/80`}>+</button>
+              </div>
+            );
+          }),
         )}
         {placed.map((b) => (
           <RegCard
             key={`${b.day}-${b.start}-${b.lane}`}
             course={b.course}
+            onClick={() => onOpen(b.course)}
+            disabled={disabled}
             className="z-[1] m-1"
             style={{ gridRow: `${rowOf(b.start)} / ${rowOf(b.end) + 1}`, gridColumn: first[b.day]! + b.lane }}
           />
@@ -60,7 +80,7 @@ function Table({ blocks, periods }: { blocks: RegBlock[]; periods: number[] }) {
 }
 
 /** 狭い画面は曜日のタブ + 時限ごとの一覧 */
-function DayList({ blocks, periods }: { blocks: RegBlock[]; periods: number[] }) {
+function DayList({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: RegBlock[]; periods: number[] } & Handlers) {
   // 自分で選ぶまでは今日の曜日(日曜は月曜)
   const [picked, setDay] = useState<number | null>(null);
   const day = picked ?? Math.max(0, DAYS.indexOf(todayOf(new Date()) ?? "月"));
@@ -87,6 +107,7 @@ function DayList({ blocks, periods }: { blocks: RegBlock[]; periods: number[] })
         {rows.map((p) => {
           const here = mine.filter((b) => b.start === p);
           const end = Math.max(p, ...here.map((b) => b.end));
+          const addRef = slotAt(slots, day, p)?.addRef;
           return (
             <div key={p} className="grid grid-cols-[44px_minmax(0,1fr)] items-start gap-2.5">
               <span className="flex flex-col pt-2 leading-tight">
@@ -94,7 +115,12 @@ function DayList({ blocks, periods }: { blocks: RegBlock[]; periods: number[] })
                 <span className="text-[11px] text-muted-foreground">{START[p - 1]}</span>
               </span>
               <div className="flex flex-col gap-1.5">
-                {here.length ? here.map((b) => <RegCard key={b.course.code + b.course.name} course={b.course} />) : <div className="h-9 rounded-[4px] border border-dashed border-input" />}
+                {here.map((b) => <RegCard key={b.course.code + b.course.name} course={b.course} onClick={() => onOpen(b.course)} disabled={disabled} />)}
+                {addRef ? (
+                  <button type="button" aria-label={`${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(addRef)} className="h-11 cursor-pointer rounded-[4px] border border-dashed border-input bg-transparent text-lg text-muted-foreground disabled:cursor-default">+</button>
+                ) : (
+                  !here.length && <div className="h-9 rounded-[4px] border border-dashed border-input" />
+                )}
               </div>
             </div>
           );
@@ -104,13 +130,13 @@ function DayList({ blocks, periods }: { blocks: RegBlock[]; periods: number[] })
   );
 }
 
-export function RegGrid({ slots }: { slots: RegSlot[] }) {
-  const blocks = mergeSlots(slots);
-  const periods = [...new Set(slots.map((s) => s.period))].sort((a, b) => a - b);
+export function RegGrid(props: Handlers) {
+  const blocks = mergeSlots(props.slots);
+  const periods = [...new Set(props.slots.map((s) => s.period))].sort((a, b) => a - b);
   return (
     <>
-      <Table blocks={blocks} periods={periods} />
-      <DayList blocks={blocks} periods={periods} />
+      <Table blocks={blocks} periods={periods} {...props} />
+      <DayList blocks={blocks} periods={periods} {...props} />
     </>
   );
 }
