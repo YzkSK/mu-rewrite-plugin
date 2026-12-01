@@ -54,14 +54,19 @@ function Table({ blocks, periods, slots, onAdd, onOpen, disabled }: { blocks: Re
             const slot = slotAt(slots, i, p);
             const bg = "border-b border-l border-border/60";
             if (!slot?.addRef) return <div key={`${p}${d}`} className={bg} style={at} />;
-            // 空きコマはコマ全体が「追加」。授業のあるコマは隅の「+」だけ(カードが上に乗るため)
-            return slot.courses.length === 0 ? (
-              <button key={`${p}${d}`} type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${bg} ${PLUS} text-lg`} style={at}>+</button>
-            ) : (
-              <div key={`${p}${d}`} className={`${bg} pointer-events-none z-[2] flex justify-end p-0.5`} style={at}>
-                <button type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${PLUS} pointer-events-auto size-5 self-start rounded-[2px] bg-card/80`}>+</button>
-              </div>
-            );
+            // 空きコマはコマ全体が「追加」
+            if (slot.courses.length === 0)
+              return <button key={`${p}${d}`} type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${bg} ${PLUS} text-lg`} style={at}>+</button>;
+            // 授業のあるコマは、カードの上に隅の「+」だけ重ねる(罫線まで重ねるとカードの途中に線が出た)。続きのコマは始まりのコマにだけ出す
+            const continued = placed.some((b) => b.day === i && b.start < p && p <= b.end);
+            return [
+              <div key={`${p}${d}`} className={bg} style={at} />,
+              !continued && (
+                <div key={`${p}${d}+`} className="pointer-events-none z-[2] flex justify-end p-0.5" style={at}>
+                  <button type="button" aria-label={`${d}曜 ${p}限に授業を追加`} disabled={disabled} onClick={() => onAdd(slot.addRef)} className={`${PLUS} pointer-events-auto size-5 self-start rounded-[2px] bg-card/80`}>+</button>
+                </div>
+              ),
+            ];
           }),
         )}
         {placed.map((b) => (
