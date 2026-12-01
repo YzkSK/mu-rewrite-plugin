@@ -6,7 +6,7 @@ import type { MuscatClient } from "@/muscat/api/client";
 import type { RegCourse, RegSlot, RegStatus, RegistrationPage, SyllabusDetail } from "@/muscat/api/types";
 import { fakeClient } from "../fakeClient";
 import type { LiveState } from "../useLiveScreen";
-import { RegistrationScreen } from "./RegistrationScreen";
+import { forgetFirstCourses, RegistrationScreen } from "./RegistrationScreen";
 
 const course = (name: string, status: RegStatus, over: Partial<RegCourse> = {}): RegCourse => ({
   name, teacher: "教員 A", room: "オンライン", code: `code-${name}`, credits: "2.0", signs: [], status, syllabusRef: "", removeRef: "", ...over,
@@ -75,7 +75,11 @@ test("読めない段階は汎用画面", () => {
 // ---- 操作 ----
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // シート・小窓は body の直下に出るので、前のテストの分を残さない
-afterEach(() => void (document.body.innerHTML = ""));
+// 最初の授業の一覧は画面の外に持つので、テストごとに捨てる
+afterEach(() => {
+  document.body.innerHTML = "";
+  forgetFirstCourses();
+});
 
 const withRefs = (over: Partial<RegistrationPage["refs"]> = {}) => ({ next: "", finalCheck: "#final", reset: "#reset", toJudge: "#judge", back: "#back", submit: "#submit", ...over });
 const operable = (over: Partial<RegistrationPage> = {}) =>

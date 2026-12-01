@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { MuscatClient } from "@/muscat/api/client";
 import type { RegAddTarget, RegCandidates, RegCourse, RegStage, RegistrationPage } from "@/muscat/api/types";
 import { BusyOverlay } from "@/ui/BusyOverlay";
@@ -23,6 +23,15 @@ const isShown = (stage: RegStage): stage is keyof typeof STEP => stage in STEP;
 type Ask = { message: string; okLabel: string; onOk: () => void };
 
 /**
+ * 最初に読んだ授業の一覧。「今回の変更」の削除と、消して入れ直した授業を知るのに使う。
+ * 元のページがまるごと差し替わると画面は作り直されるので、コンポーネントの外に持つ
+ * shortcut: 注意点を通らずに履修登録へ入り直す道があると古い基準が残る。そういう道が見つかったら入り直しの検出を足す
+ */
+const first: { current: RegCourse[] | null } = { current: null };
+/** テスト用: 基準を捨てる */
+export const forgetFirstCourses = () => void (first.current = null);
+
+/**
  * 履修登録の授業の選択〜完了(Kmd004)。段階が読めないときは汎用画面。
  * 操作はすべて run を通す(busy の間は押せない)
  */
@@ -32,10 +41,9 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
   const [add, setAdd] = useState<Pick<RegCandidates, "title" | "list"> | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [noMail, setNoMail] = useState(false);
-  // 最初に読んだ授業の一覧。「今回の変更」の削除を知るのに使う(完了したら次の変更の基準を取り直す)
-  const first = useRef<RegCourse[] | null>(null);
   if (page?.stage === "select") first.current ??= coursesOf(page);
-  if (page?.stage === "done") first.current = null;
+  // 注意点(入り直し)と完了では、次の変更の基準を取り直す
+  if (page && (page.stage === "done" || !isShown(page.stage))) first.current = null;
 
   if (page && !isShown(page.stage)) return <GenericScreen client={client} />;
 
