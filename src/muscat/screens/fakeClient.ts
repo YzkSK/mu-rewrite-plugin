@@ -14,7 +14,7 @@ export const fakeClient = (over: Partial<MuscatClient> = {}): MuscatClient => ({
   readLive: never,
   press: never,
   fill: never,
-  news: { read: never, search: never, markAllRead: never },
+  news: { read: never, search: never, markAllRead: never, download: never },
   safety: { read: never },
   home: { read: never, showDay: never },
   syllabus: { read: never, search: never, open: never, takePending: () => null, findAndOpen: never, ofCourse: never },

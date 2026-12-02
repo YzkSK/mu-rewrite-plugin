@@ -104,6 +104,12 @@ const dialog = (hidden: string, style = "") => `<div id="bsd00702:dialog" class=
   <tr><td class="ui-panelgrid-cell ui-widget-header"><label class="ui-outputlabel"><span class="ui-outputlabel-label">本文</span></label></td><td class="ui-panelgrid-cell"><div class="fr-box fr-view"><p>本文 <a href="https://example.com">リンク</a></p></div></td></tr>
   <tr><td class="ui-panelgrid-cell ui-widget-header"><label class="ui-outputlabel"><span class="ui-outputlabel-label">添付ファイル</span></label></td><td class="ui-panelgrid-cell">file.pdf</td></tr></table></div>`;
 
+test("詳細ダイアログ: 「添付資料を確認」ボタンは id でなく文字で探す。無ければ空", () => {
+  const btn = `<button id="bsd00702:ch:j_id_x" type="button"><span class="ui-button-text">添付資料を確認</span></button>`;
+  const d = page([], 1, "", dialog("false").replace("</table>", `</table>${btn}`));
+  expect(resolveRef(d, parseNews(d).detail!.attachRef)?.id).toBe("bsd00702:ch:j_id_x");
+});
+
 // 拡張が元の画面を隠すので、開いていても display は none になる。aria-hidden で判断する(実機で確認)
 test("詳細ダイアログ: aria-hidden=false なら(display が none でも)項目名と値・html・ボタンの ref、true なら null", () => {
   const d = page([], 1, "", dialog("false", "display:none"));
@@ -115,6 +121,7 @@ test("詳細ダイアログ: aria-hidden=false なら(display が none でも)�
   expect(resolveRef(d, det.prevRef)?.getAttribute("title")).toContain("前の");
   expect(resolveRef(d, det.nextRef)?.getAttribute("title")).toContain("次の");
   expect(resolveRef(d, det.closeRef)?.className).toBe("ui-dialog-titlebar-close");
+  expect(det.attachRef).toBe("");
   expect(parseNews(page([], 1, "", dialog("true", "display:block"))).detail).toBeNull();
   // ✕ のあと、aria-hidden は false のまま中身だけ消える
   expect(parseNews(page([], 1, "", `<div id="bsd00702:dialog" class="ui-dialog" aria-hidden="false"><table class="ui-panelgrid singleTable"></table></div>`)).detail).toBeNull();

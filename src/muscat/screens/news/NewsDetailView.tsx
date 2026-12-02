@@ -1,18 +1,46 @@
 import { IconChevronDown, IconChevronUp, IconFlag, IconFlagFilled, IconX } from "@tabler/icons-react";
-import type { ReactNode } from "react";
-import type { NewsDetail } from "@/muscat/api/types";
+import { useState, type ReactNode } from "react";
+import type { MuscatClient } from "@/muscat/api/client";
+import type { NewsAttachment, NewsDetail } from "@/muscat/api/types";
 import { Button } from "@/ui/Button";
 import { Panel } from "@/ui/Panel";
+import { errorToast } from "@/ui/Toast";
+import { errorMessage } from "../errorMessage";
+import { postToNewTab } from "../exportFile";
 import { sanitizeNewsHtml } from "./sanitize";
 
 type Props = {
+  client: MuscatClient;
   detail: NewsDetail;
   busy: boolean;
   onClick: (ref: string, ajax: boolean) => void;
 };
 
+const fail = (title: string) => (e: unknown) => {
+  const m = errorMessage(e);
+  if (m) errorToast(title, m);
+};
+
+/** 添付ファイルの名前を並べる。押すとそのファイルを新しいタブで受ける */
+function Attachments({ client, files }: { client: MuscatClient; files: NewsAttachment[] }) {
+  // 続けて押すと同じファイルが 2 回落ちるので、送っている間は押せなくする
+  const [downloading, setDownloading] = useState("");
+  const download = (ref: string) => {
+    setDownloading(ref);
+    client.news.download(ref).then((r) => postToNewTab(r)).catch(fail("ダウンロードできませんでした")).finally(() => setDownloading(""));
+  };
+  if (files.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {files.map((f) => (
+        <Button key={f.ref} variant="secondary" loading={downloading === f.ref} disabled={!!downloading} onClick={() => download(f.ref)}>{f.name}</Button>
+      ))}
+    </div>
+  );
+}
+
 /** 開いている詳細。前後・フラグは ajax、閉じるは元のダイアログの閉じるボタン(通信なし) */
-export function NewsDetailView({ detail, busy, onClick }: Props) {
+export function NewsDetailView({ client, detail, busy, onClick }: Props) {
   const iconBtn = (name: string, icon: ReactNode, off: boolean, fn: () => void, on = false) => (
     <button type="button" aria-label={name} aria-pressed={on || undefined} disabled={off} onClick={fn} className={`grid size-9 cursor-pointer place-items-center rounded-[4px] border-0 bg-transparent hover:bg-muted disabled:cursor-default disabled:opacity-40 ${on ? "text-primary" : "text-foreground"}`}>
       {icon}
@@ -55,6 +83,8 @@ export function NewsDetailView({ detail, busy, onClick }: Props) {
             </div>
           ))}
         </dl>
+        {/* 別の掲示に替わったらダウンロード中の表示を捨てるため、ボタンの ref を key にして作り直す(件名は同じものがある) */}
+        <Attachments key={detail.attachRef} client={client} files={detail.attachments} />
       </div>
     </Panel>
   );

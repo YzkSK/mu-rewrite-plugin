@@ -95,7 +95,7 @@ test("元のリンクが無いと無効(もう一方は有効のまま)", () => 
 });
 
 test("詳細は一覧の上に出る。無ければ出ない", () => {
-  const detail = { title: "詳細の件名", fields: [{ label: "件名", text: "詳細の件名", html: "" }], flagged: false, flagRef: "", prevRef: "", nextRef: "", closeRef: "d4" };
+  const detail = { title: "詳細の件名", fields: [{ label: "件名", text: "詳細の件名", html: "" }], flagged: false, flagRef: "", prevRef: "", nextRef: "", closeRef: "d4", attachRef: "", attachments: [] };
   const html = render(ready({ detail }));
   expect(html).toContain("閉じる");
   expect(html.indexOf("詳細の件名")).toBeLessThan(html.indexOf("件名A"));
