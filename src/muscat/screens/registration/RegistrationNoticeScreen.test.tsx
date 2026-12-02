@@ -23,7 +23,7 @@ test("節ごとの枠(h2)、見出しごとに h3、人数制限は赤、次へ�
   expect(html.match(/<h3/g)).toHaveLength(2);
   expect(html).toMatch(/<h3 class="[^"]*text-error[^"]*">人数制限/);
   expect(html).not.toMatch(/<h3 class="[^"]*text-error[^"]*">履修登録のルール/);
-  expect(html).toContain("次へ:授業の選択");
+  expect(html).toContain("次へ<");
   expect(html).toMatch(/aria-current="step"[^>]*>(?:<span[^>]*>1<\/span>)<span>注意点/);
 });
 
@@ -33,5 +33,5 @@ test("次への ref が無ければ押せない", () => {
 
 test("段階が読めなければ汎用画面(注意点は出さない)", () => {
   const html = render({ status: "ready", page: page({ stage: "unknown" }) });
-  expect(html).not.toContain("次へ:授業の選択");
+  expect(html).not.toContain("1. 履修登録の注意点");
 });

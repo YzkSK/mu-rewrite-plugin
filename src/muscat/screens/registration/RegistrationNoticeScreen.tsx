@@ -39,7 +39,7 @@ export function RegistrationNoticeScreen({ client, initial }: { client: MuscatCl
             ))}
             <div className="flex justify-end max-[767px]:*:h-11 max-[767px]:*:w-full">
               <Button disabled={!page.refs.next} onClick={() => void run((c) => c.press(page.refs.next), undefined, "次へ進めませんでした")}>
-                次へ:授業の選択<IconChevronRight size={16} aria-hidden="true" />
+                次へ<IconChevronRight size={16} aria-hidden="true" />
               </Button>
             </div>
           </div>
