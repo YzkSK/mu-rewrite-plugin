@@ -9,7 +9,10 @@ const TAG = "rounded-[2px] px-1.5 text-[11px] font-bold leading-[18px]";
 export const coursePlace = (pages: (RegistrationPage | null | undefined)[], c: RegCourse): string => {
   for (const p of pages) {
     const slots = p?.slots.filter((s) => s.courses.some((x) => sameCourse(x, c))) ?? [];
-    if (slots.length) return `${DAYS[slots[0]!.day]} ${slots.map((s) => s.period).sort((a, b) => a - b).join("・")}限`;
+    // 曜日ごとに時限をまとめる(月 1限・木 2限 のような授業もある)
+    const days = [...new Set(slots.map((s) => s.day))].sort((a, b) => a - b);
+    const periodsOn = (d: number) => slots.filter((s) => s.day === d).map((s) => s.period).sort((a, b) => a - b).join("・");
+    if (days.length) return days.map((d) => `${DAYS[d]} ${periodsOn(d)}限`).join("、");
   }
   return "不定期";
 };

@@ -6,6 +6,7 @@ import type { MuscatClient } from "@/muscat/api/client";
 import type { RegCourse, RegSlot, RegStatus, RegistrationPage, SyllabusDetail } from "@/muscat/api/types";
 import { fakeClient } from "../fakeClient";
 import type { LiveState } from "../useLiveScreen";
+import { coursePlace } from "./RegChangesList";
 import { forgetFirstCourses, RegistrationScreen } from "./RegistrationScreen";
 
 const course = (name: string, status: RegStatus, over: Partial<RegCourse> = {}): RegCourse => ({
@@ -199,6 +200,7 @@ test("select: 変更をすべて取り消す(確認つき)と最終確認へ(変
   });
   expect(m.el.textContent).toContain("今回の変更");
   expect(m.el.textContent).toContain("月 1限 · 2.0 単位");
+  expect(coursePlace([page({ slots: [slot(3, 2, course("A", "selected")), slot(0, 1, course("A", "selected"))] })], course("A", "selected"))).toBe("月 1限、木 2限");
   expect(m.el.textContent).toContain("最終確認へ(変更 1 件)");
   await m.click("変更をすべて取り消す");
   expect(calls).toEqual([]);
