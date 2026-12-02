@@ -7,6 +7,7 @@ import { PageLoading } from "@/ui/PageLoading";
 import { GenericScreen } from "../generic/GenericScreen";
 import { useLiveScreen, type LiveState } from "../useLiveScreen";
 import { RegAddSheet } from "./RegAddSheet";
+import { coursePlace } from "./RegChangesList";
 import { RegConfirm } from "./RegConfirm";
 import { RegCourseDrawer } from "./RegCourseDrawer";
 import { RegDone } from "./RegDone";
@@ -27,7 +28,7 @@ type Ask = { message: string; okLabel: string; onOk: () => void };
  * 元のページがまるごと差し替わると画面は作り直されるので、コンポーネントの外に持つ
  * shortcut: 注意点を通らずに履修登録へ入り直す道があると古い基準が残る。そういう道が見つかったら入り直しの検出を足す
  */
-const first: { current: RegCourse[] | null } = { current: null };
+const first: { current: RegistrationPage | null } = { current: null };
 /** テスト用: 基準を捨てる */
 export const forgetFirstCourses = () => void (first.current = null);
 
@@ -41,7 +42,7 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
   const [add, setAdd] = useState<Pick<RegCandidates, "title" | "list"> | null>(null);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [noMail, setNoMail] = useState(false);
-  if (page?.stage === "select") first.current ??= coursesOf(page);
+  if (page?.stage === "select") first.current ??= page;
   // 注意点(入り直し)と完了では、次の変更の基準を取り直す
   if (page && (page.stage === "done" || !isShown(page.stage))) first.current = null;
 
@@ -50,7 +51,10 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
   const reg = client.registration;
   const go = (op: (c: MuscatClient) => Promise<unknown>, fail: string) => void run(op, undefined, fail);
   const closeAfter = (ok: Promise<boolean>, close: () => void) => void ok.then((done) => done && close());
-  const changes: RegChanges = page ? diffCourses(first.current, coursesOf(page)) : { added: [], removed: [] };
+  const firstCourses = first.current && coursesOf(first.current);
+  const changes: RegChanges = page ? diffCourses(firstCourses, coursesOf(page)) : { added: [], removed: [] };
+  // 削除した授業は今のページに無いので、最初のページのコマも探す
+  const placeOf = (c: RegCourse) => coursePlace([page, first.current], c);
 
   // 元のページに状態を読めない授業があるときは、画面からの操作を止める(押す前に元のページでも確かめる)
   const blocked = !!page && hasUnknownCourse(page);
@@ -80,18 +84,20 @@ export function RegistrationScreen({ client, initial }: { client: MuscatClient; 
               <RegSelect
                 page={page}
                 changes={changes}
+                placeOf={placeOf}
                 busy={busy}
                 blocked={blocked}
                 onAdd={(target) => void openAdd(target)}
                 onOpen={setPicked}
                 onReset={() => setAsk({ message: "今回の変更をすべて取り消します", okLabel: "取り消す", onOk: () => go(() => reg.reset(), "取り消せませんでした") })}
-                onFinalCheck={() => go(() => reg.toFinalCheck(draft, readdedOf(first.current, coursesOf(page)).map((c) => c.code)),"最終確認へ進めませんでした")}
+                onFinalCheck={() => go(() => reg.toFinalCheck(draft, readdedOf(firstCourses, coursesOf(page)).map((c) => c.code)),"最終確認へ進めませんでした")}
               />
             )}
             {(page.stage === "confirm" || page.stage === "judge") && (
               <RegSubmit
                 page={page}
                 changes={changes}
+                placeOf={placeOf}
                 busy={busy}
                 blocked={blocked}
                 noMail={noMail}

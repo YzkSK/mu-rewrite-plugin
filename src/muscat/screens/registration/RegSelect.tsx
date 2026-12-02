@@ -8,6 +8,7 @@ import { RegGrid } from "./RegGrid";
 type Props = {
   page: RegistrationPage;
   changes: RegChanges;
+  placeOf: (c: RegCourse) => string;
   busy: boolean;
   /** 状態を読めない授業があるとき、追加・最終確認を止める */
   blocked: boolean;
@@ -29,7 +30,7 @@ function Legend() {
 }
 
 /** 授業の選択(stage select)。時間割・不定期科目・今回の変更 */
-export function RegSelect({ page, changes, busy, blocked, onAdd, onOpen, onReset, onFinalCheck }: Props) {
+export function RegSelect({ page, changes, placeOf, busy, blocked, onAdd, onOpen, onReset, onFinalCheck }: Props) {
   const count = changes.added.length + changes.removed.length;
   return (
     <>
@@ -59,7 +60,7 @@ export function RegSelect({ page, changes, busy, blocked, onAdd, onOpen, onReset
           </div>
         )}
       </section>
-      <RegChangesList changes={changes} />
+      <RegChangesList changes={changes} placeOf={placeOf} />
     </>
   );
 }

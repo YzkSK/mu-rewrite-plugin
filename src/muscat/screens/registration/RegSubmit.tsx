@@ -1,5 +1,5 @@
 import type { RegChanges } from "@/muscat/api/registrationChanges";
-import type { RegistrationPage } from "@/muscat/api/types";
+import type { RegCourse, RegistrationPage } from "@/muscat/api/types";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { RegChangesList } from "./RegChangesList";
@@ -7,6 +7,7 @@ import { RegChangesList } from "./RegChangesList";
 type Props = {
   page: RegistrationPage;
   changes: RegChanges;
+  placeOf: (c: RegCourse) => string;
   busy: boolean;
   /** 状態を読めない授業があるとき、見込判定・提出を止める */
   blocked: boolean;
@@ -18,12 +19,12 @@ type Props = {
 };
 
 /** 確認(stage confirm)と見込判定(stage judge)。どちらも結果の文と今回の変更を出す */
-export function RegSubmit({ page, changes, busy, blocked, noMail, onNoMail, onBack, onJudge, onSubmit }: Props) {
+export function RegSubmit({ page, changes, placeOf, busy, blocked, noMail, onNoMail, onBack, onJudge, onSubmit }: Props) {
   const actions = "flex justify-end gap-2 max-[767px]:flex-col max-[767px]:*:h-11";
   return (
     <>
       {page.message && <p role="status" className="m-0 rounded-[4px] border border-border bg-card px-3.5 py-2.5 text-sm">{page.message}</p>}
-      <RegChangesList changes={changes} />
+      <RegChangesList changes={changes} placeOf={placeOf} />
       {page.stage === "confirm" && (
         <div className={actions}>
           <Button variant="secondary" disabled={busy || !page.refs.back} onClick={onBack}>授業の選択へ戻る</Button>

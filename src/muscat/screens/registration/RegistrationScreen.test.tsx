@@ -44,7 +44,7 @@ test("カードは科目名と「教員 · 教室」だけ。続きのコマは 
   const html = render(page());
   setSystemTime();
   expect(html).toContain("教員 A · オンライン");
-  expect(html).not.toContain("2.0 単位");
+  expect(html).not.toContain("オンライン · 2.0 単位"); // 単位は「今回の変更」にだけ出す
   // 表の 1 枚 + スマホ一覧の 1 枚(火曜の 1・2 限)
   expect(html.match(/>登録済科目</g)).toHaveLength(2);
 });
@@ -198,6 +198,7 @@ test("select: 変更をすべて取り消す(確認つき)と最終確認へ(変
     toFinalCheck: async () => void calls.push("final"),
   });
   expect(m.el.textContent).toContain("今回の変更");
+  expect(m.el.textContent).toContain("月 1限 · 2.0 単位");
   expect(m.el.textContent).toContain("最終確認へ(変更 1 件)");
   await m.click("変更をすべて取り消す");
   expect(calls).toEqual([]);
