@@ -230,6 +230,7 @@ export function SubmitScreen({ page, form }: { page: AssignPage; form: SubmitFor
         <a className="inline-flex h-9 items-center rounded-[4px] border border-border bg-card px-4 text-[13.5px] hover:bg-muted max-[767px]:h-11 max-[767px]:flex-1 max-[767px]:justify-center" href={back}>やめる</a>
         <span className="text-[12px] text-muted-foreground max-[767px]:hidden">{NOTE}</span>
       </div>
+      <p className="m-0 text-[12px] text-muted-foreground">※本拡張機能は提出結果の確認を行っていますが、その確実性を保証するものではありません。<br />提出後は、確認メールまたは課題の画面にて提出が完了していることを必ずご自身で確認してください。<br />確認を怠ったことにより提出が完了していなかった場合、開発者は一切の責任を負いかねます。</p>
     </div>
   );
 }
