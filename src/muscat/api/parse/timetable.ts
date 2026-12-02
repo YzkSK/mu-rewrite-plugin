@@ -4,7 +4,7 @@ import type { Day, Timetable, TimetableEntry, TimetableIrregular, TimetableTerm 
 const DAYS = ["月", "火", "水", "木", "金", "土"];
 
 // 教室は全角で来る(「有明５－４０１」)ので半角にそろえ、教室が無い「未使用」はキャンパス(オンラインなど)で代える(実機で確認)
-const roomOf = (room: string, campus: string) => {
+export const roomOf = (room: string, campus: string) => {
   const r = room.normalize("NFKC").trim();
   return r === "未使用" ? campus : r;
 };

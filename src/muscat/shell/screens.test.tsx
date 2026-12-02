@@ -5,6 +5,8 @@ import { GradesScreen } from "@/muscat/screens/grades/GradesScreen";
 import { HealthInfoScreen } from "@/muscat/screens/health/HealthInfoScreen";
 import { HomeScreen } from "@/muscat/screens/home/HomeScreen";
 import { NewsScreen } from "@/muscat/screens/news/NewsScreen";
+import { RegistrationNoticeScreen } from "@/muscat/screens/registration/RegistrationNoticeScreen";
+import { RegistrationScreen } from "@/muscat/screens/registration/RegistrationScreen";
 import { RoomScreen } from "@/muscat/screens/room/RoomScreen";
 import { SafetyScreen } from "@/muscat/screens/safety/SafetyScreen";
 import { SettingsScreen } from "@/muscat/screens/settings/SettingsScreen";
@@ -30,6 +32,8 @@ const EXPECTED = {
   Kmh006: ["シラバス", SyllabusScreen],
   Bsa011: ["教員スケジュール", TeacherScheduleScreen],
   Ksa008: ["教室予約(参照のみ)", RoomScreen],
+  Pkx005: ["履修登録", RegistrationNoticeScreen],
+  Kmd004: ["履修登録", RegistrationScreen],
   Pky001: ["ホーム", HomeScreen],
 } as const;
 

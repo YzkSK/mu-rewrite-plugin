@@ -20,7 +20,8 @@ export function ErrorToast() {
   }, [shown]);
   if (!shown) return null;
   return (
-    <div role="alert" className="fixed right-6 bottom-6 z-50 flex max-w-[420px] items-start max-[767px]:inset-x-3 max-[767px]:bottom-3 max-[767px]:max-w-none gap-3 rounded-[4px] border border-[#e7b9b5] bg-[#fbefee] px-4 py-3 shadow-sm">
+    // 引き出し・シート(z-50)より手前に出す。同じ高さだと後から出たシートの幕の下に隠れた(実機で確認)
+    <div role="alert" className="fixed right-6 bottom-6 z-[60] flex max-w-[420px] items-start max-[767px]:inset-x-3 max-[767px]:bottom-3 max-[767px]:max-w-none gap-3 rounded-[4px] border border-[#e7b9b5] bg-[#fbefee] px-4 py-3 shadow-sm">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="m-0 text-sm font-semibold text-[#8c1d17]">{shown.title}</p>
         {shown.message && <p className="m-0 text-[13px] text-foreground">{shown.message}</p>}
@@ -46,7 +47,7 @@ export function useToast(): { toast: (message: string) => void; node: ReactNode 
     return () => clearTimeout(t);
   }, [shown]);
   const node = shown ? (
-    <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-[4px] bg-[#1f1a24] px-4 py-2 text-[13px] text-white">
+    <div role="status" className="fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-[4px] bg-[#1f1a24] px-4 py-2 text-[13px] text-white">
       {shown.message}
     </div>
   ) : null;

@@ -316,3 +316,32 @@ export type Grades = {
   /** 出力ボタンがある種類 */
   exports: ExportKind[];
 };
+
+/** 履修登録の段階。文が読めないとき(文言の変更・エラー画面)は unknown */
+export type RegStage = "notice" | "select" | "confirm" | "judge" | "done" | "unknown";
+/** 授業カードの状態。見たことのないクラスは registered にせず unknown */
+export type RegStatus = "registered" | "locked" | "selected" | "pending" | "removing" | "error" | "unknown";
+export type RegCourse = { name: string; teacher: string; room: string; code: string; credits: string; signs: string[]; status: RegStatus; syllabusRef: string; removeRef: string };
+/** 時間割の 1 コマ。day は 0=月 */
+export type RegSlot = { day: number; period: number; courses: RegCourse[]; addRef: string };
+/** 追加の小窓の 1 行。checked は今そのコマにある授業、boxRef は選択の枠 */
+export type RegCandidate = { name: string; teacher: string; room: string; code: string; credits: string; checked: boolean; status: RegStatus; boxRef: string };
+/** 「追加」を押すコマ。不定期科目の追加は "irregular" */
+export type RegAddTarget = { day: number; period: number } | "irregular";
+export type RegCandidates ={ title: string; list: RegCandidate[]; confirmRef: string; closeRef: string };
+export type RegistrationPage = {
+  stage: RegStage;
+  term: string;
+  termCredits: string;
+  totalCredits: string;
+  /** 段階の一文(エラー文もここ) */
+  message: string;
+  /** notice のときだけ。節(「1.履修登録の注意点」「2.履修登録」)ごとに「＜見出し＞」と本文 */
+  notice: { section: string; items: { title: string; body: string[] }[] }[];
+  slots: RegSlot[];
+  irregular: RegCourse[];
+  irregularAddRef: string;
+  judge: { title: string; result: string } | null;
+  noMailRef: string;
+  refs: { next: string; finalCheck: string; reset: string; toJudge: string; back: string; submit: string };
+};
