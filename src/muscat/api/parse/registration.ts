@@ -194,7 +194,8 @@ export function parseRegistration(doc: Document): RegistrationPage {
   const stage: RegStage = sentence ? sentence[1] : notice.length ? "notice" : "unknown";
   const message = sentence ? text(all.find((e) => text(e).includes(sentence[0]))) : text(doc.querySelector(".ui-messages-error, .ui-messages-fatal, .ui-message-error"));
   const page = squash(doc.body.textContent);
-  const judgeAt = all.findIndex((e) => text(e).includes("【進級見込判定結果】"));
+  // 見出しはアイコンの span を含むので葉にならない。結果は次の兄弟(.ui-accordion-content)
+  const judgeHeader = [...doc.querySelectorAll(".ui-accordion-header")].find((h) => text(h).includes("進級見込判定結果"));
   const byId = (id: string) => refOf(doc.getElementById(id));
   return {
     stage,
@@ -208,7 +209,7 @@ export function parseRegistration(doc: Document): RegistrationPage {
     irregular: parseIrregular(doc),
     // 「追加」は時間割のカードと小窓にもあるので、表の外のものだけ
     irregularAddRef: refOf([...doc.querySelectorAll("button")].find((b) => text(b) === "追加" && !b.closest(".classTable, .ui-dialog"))),
-    judge: judgeAt < 0 ? null : { title: text(all[judgeAt]), result: text(all[judgeAt + 1]) },
+    judge: judgeHeader ? { title: text(judgeHeader), result: text(judgeHeader.nextElementSibling) } : null,
     noMailRef: refOf(noMailBox(all.find((e) => text(e).includes("確認メールを配信しない")))),
     // id の j_id_* は変わりうるので、安定した 3 つ以外はボタンの文字で探す
     refs: {

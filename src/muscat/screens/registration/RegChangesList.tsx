@@ -17,9 +17,10 @@ export const coursePlace = (pages: (RegistrationPage | null | undefined)[], c: R
   return "不定期";
 };
 
-/** 「今回の変更」。右にコマと単位。変更が無ければ何も出さない */
-export function RegChangesList({ changes, placeOf }: { changes: RegChanges; placeOf: (c: RegCourse) => string }) {
-  if (!changes.added.length && !changes.removed.length) return null;
+/** 「今回の変更」。右にコマと単位。変更が無ければ emptyText を出す(無ければ何も出さない) */
+export function RegChangesList({ changes, placeOf, emptyText }: { changes: RegChanges; placeOf: (c: RegCourse) => string; emptyText?: string }) {
+  const empty = !changes.added.length && !changes.removed.length;
+  if (empty && !emptyText) return null;
   const row = (c: RegCourse, tag: ReactNode, key: string) => (
     <li key={key} className="flex items-center gap-2">
       {tag}
@@ -30,10 +31,14 @@ export function RegChangesList({ changes, placeOf }: { changes: RegChanges; plac
   return (
     <section className="rounded-[4px] border border-border bg-card">
       <h2 className="m-0 border-b border-border bg-muted px-3.5 py-2 text-[12.5px] font-bold">今回の変更</h2>
-      <ul className="m-0 flex list-none flex-col gap-1.5 px-3.5 py-2.5 text-[13px]">
-        {changes.added.map((c) => row(c, <span className={`${TAG} bg-primary text-primary-foreground`}>追加</span>, `a${c.code}${c.name}`))}
-        {changes.removed.map((c) => row(c, <span className={`${TAG} border border-input bg-muted text-muted-foreground`}>削除</span>, `r${c.code}${c.name}`))}
-      </ul>
+      {empty ? (
+        <p className="m-0 px-3.5 py-2.5 text-[13px] text-muted-foreground">{emptyText}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1.5 px-3.5 py-2.5 text-[13px]">
+          {changes.added.map((c) => row(c, <span className={`${TAG} bg-primary text-primary-foreground`}>追加</span>, `a${c.code}${c.name}`))}
+          {changes.removed.map((c) => row(c, <span className={`${TAG} border border-input bg-muted text-muted-foreground`}>削除</span>, `r${c.code}${c.name}`))}
+        </ul>
+      )}
     </section>
   );
 }

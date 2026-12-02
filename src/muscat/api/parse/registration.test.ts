@@ -112,14 +112,15 @@ test("notice: ＜…＞ ごとの注意点(funcForm の外の文字は入れな�
 
 test("judge: 結果の見出しと文、メールを配信しないチェック", () => {
   const d = page(
-    `<p>【進級見込判定結果】 判定日付：2026/12/01</p><p>進級できる見込みです。</p>
+    `<div class="ui-accordion"><div class="ui-accordion-header" role="tab"><span class="ui-icon ui-icon-triangle-1-s"></span>【進級見込判定結果】 判定日付：2026/12/03</div>
+     <div class="ui-accordion-content" role="tabpanel"> <div class="msgLine"><span class="noErrMsg">エラーはありません。</span> </div></div></div>
      <div><div class="ui-chkbox"><div class="ui-chkbox-box"></div></div><label>確認メールを配信しない</label></div>
      <button type="button" id="funcForm:submit">提出</button>`,
     "提出ボタンをクリックしてください",
   );
   const p = parseRegistration(d);
   expect(p.judge!.title).toContain("進級見込判定結果");
-  expect(p.judge!.result).toBe("進級できる見込みです。");
+  expect(p.judge!.result).toBe("エラーはありません。");
   expect(resolveRef(d, p.noMailRef)?.classList.contains("ui-chkbox-box")).toBe(true);
   expect(p.refs.submit).not.toBe("");
 });
