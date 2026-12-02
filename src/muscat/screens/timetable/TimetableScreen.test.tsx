@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import type { Timetable, TimetableEntry } from "@/muscat/api/types";
 import { fakeClient } from "../fakeClient";
-import { currentYearTerm } from "./period";
+import { currentTermFrom, currentYearTerm, parseTermKey } from "./period";
 import { TimetableScreen } from "./TimetableScreen";
 
 const client = fakeClient();
@@ -99,6 +101,42 @@ test("範囲外の年度が分かっているとき: そのボタンは押せず
 
 test("読み込み中は表示が出る", () => {
   expect(render({})).toContain("読み込んでいます");
+});
+
+test("サーバーの学期が取れたら、月が別の学期でもその学期のタブが選ばれる", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const c = fakeClient({ getAttendance: async () => ({ termKey: "2026|02", baseDate: "", terms: [], courses: [], exports: [] }) });
+  const el = document.createElement("div");
+  // tuesday は 10 月(月の近似では 3 学期)
+  await act(async () => createRoot(el).render(<TimetableScreen client={c} doc={document} year={2026} now={tuesday} initial={ready} />));
+  const selected = [...el.querySelectorAll('[role="tab"]')].filter((b) => b.getAttribute("aria-selected") === "true");
+  expect(selected.map((b) => b.textContent).filter((t) => t?.endsWith("学期"))).toEqual(["2学期"]); // 曜日のタブも role=tab なので学期だけ見る
+});
+
+describe("parseTermKey", () => {
+  test("年度|学期 を読み、形が違えば null", () => {
+    expect(parseTermKey("2026|03")).toEqual({ year: 2026, term: 3 });
+    expect(parseTermKey("2026|05")).toBeNull();
+    expect(parseTermKey("2026-03")).toBeNull();
+    expect(parseTermKey("")).toBeNull();
+  });
+});
+
+describe("currentTermFrom", () => {
+  const att = (termKey: string, dates: string[]) => ({ termKey, courses: [{ sessions: dates.map((date) => ({ date })) }] });
+  test("授業日がすべて過ぎたら次の学期、当日なら進めない", () => {
+    expect(currentTermFrom(att("2026|03", ["11/10", "", "11/17"]), new Date(2026, 10, 25))).toEqual({ year: 2026, term: 4 });
+    expect(currentTermFrom(att("2026|03", ["11/10", "11/17"]), new Date(2026, 10, 17, 18, 0))).toEqual({ year: 2026, term: 3 });
+  });
+  test("4 学期の次は翌年度 1 学期(1〜3 月は翌年として比べる)", () => {
+    expect(currentTermFrom(att("2026|04", ["12/20", "01/20"]), new Date(2027, 1, 1))).toEqual({ year: 2027, term: 1 });
+    expect(currentTermFrom(att("2026|04", ["12/20", "01/20"]), new Date(2027, 0, 10))).toEqual({ year: 2026, term: 4 });
+  });
+  test("授業日が無い・年度学期が読めない", () => {
+    expect(currentTermFrom(att("2026|03", ["", ""]), new Date(2026, 10, 25))).toEqual({ year: 2026, term: 3 });
+    expect(currentTermFrom(att("2026|03", []), new Date(2026, 10, 25))).toEqual({ year: 2026, term: 3 });
+    expect(currentTermFrom(att("", ["11/17"]), new Date(2026, 10, 25))).toBeNull();
+  });
 });
 
 describe("currentYearTerm", () => {

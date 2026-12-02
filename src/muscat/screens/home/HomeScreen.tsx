@@ -43,7 +43,7 @@ export function HomeScreen({ client, doc, initial, now }: { client: MuscatClient
       {page && !month && (
         <BusyOverlay busy={busy}>
           <div className="flex flex-col gap-3">
-            {page.detail && <NewsDetailView detail={page.detail} busy={busy} onClick={click} />}
+            {page.detail && <NewsDetailView client={client} detail={page.detail} busy={busy} onClick={click} />}
             <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
               <TodayPanel day={page.day} timetableRef={page.timetableChangeRef} busy={busy} now={now ?? new Date()} onClick={click} onOpenCourse={setCourse} onCalendar={() => setMonth(true)} />
               <div className="flex flex-col gap-3">

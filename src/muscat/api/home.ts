@@ -1,11 +1,12 @@
 import type { Core } from "./core";
 import { ParseError } from "./errors";
+import { withAttachments } from "./news";
 import { parseHome } from "./parse/home";
 import type { DriveStep } from "./driver/drive";
 import type { HomePage } from "./types";
 
 /** 生きたページのホームを読む。操作は press で、読んだ結果の ref を使う */
-export const readHome = (core: Core): Promise<HomePage> => core.runLive(async (live) => parseHome(live.doc));
+export const readHome = (core: Core): Promise<HomePage> => core.runLive((live) => withAttachments(live, parseHome));
 
 const DATE = /(\d{4})\/(\d{1,2})\/(\d{1,2})(\(.\))?/;
 

@@ -7,7 +7,7 @@ import type { MenuIds, MenuLabel } from "./session";
 import { getGrades } from "./grades";
 import { getInfoPage } from "./info";
 import { getTimetable } from "./timetable";
-import { markAllReadNews, readNews, searchNews } from "./news";
+import { markAllReadNews, newsDownload, readNews, searchNews } from "./news";
 import type { DriveStep } from "./driver/drive";
 import { parseGenericPage } from "./parse/generic";
 import { nothingToAnswer } from "./parse/safety";
@@ -43,6 +43,8 @@ export type MuscatClient = {
     search(q: { keyword: string; course: string }): Promise<void>;
     /** 分類の「更新」→ 確認の OK。グループが無い・未読が無い・押せないときは ParseError */
     markAllRead(groupTitle: string): Promise<void>;
+    /** 添付ファイルのダウンロードボタン(ref)の ajax を送り、続く隠しボタンと同じ POST を組み立てる(送るのは画面側のフォーム) */
+    download(ref: string): Promise<ExportRequest>;
   };
   safety: {
     /** 生きたページの安否確認を汎用の形で読み、回答が必要なものが無いか(「対象のデータが存在しません」だけ)も返す */
@@ -141,7 +143,7 @@ export function createMuscatClient(deps: {
       core.runLive(async (live) => {
         await live.drive([{ kind: "set", ref, value }]);
       }),
-    news: { read: () => readNews(core), search: (q) => searchNews(core, q), markAllRead: (t) => markAllReadNews(core, t) },
+    news: { read: () => readNews(core), search: (q) => searchNews(core, q), markAllRead: (t) => markAllReadNews(core, t), download: (r) => newsDownload(core, r) },
     safety: { read: () => core.runLive(async (live) => ({ nothingToAnswer: nothingToAnswer(live.doc), page: parseGenericPage(live.doc) })) },
     home: { read: () => readHome(core), showDay: (date, now) => showDayHome(core, date, now) },
     syllabus: {

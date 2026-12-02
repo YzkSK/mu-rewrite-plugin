@@ -55,6 +55,23 @@ test("getSlots: 拡張の外は null", async () => {
   expect(await getSlots()).toBeNull();
 });
 
+test("getSlots: 前面タブの返事(timetable + attendance)から対応表と学期ヒントを作る", async () => {
+  const g = globalThis as { chrome?: unknown };
+  const attendance = { termKey: "2026-3", dates: ["2026-10-05"] };
+  const saved = g.chrome; // test-setup が入れた chrome を戻す
+  g.chrome = {
+    storage: { local: { get: async () => ({}), set: async () => {} } },
+    runtime: { sendMessage: (_m: object, cb: (r: object) => void) => cb({ timetable: tt, attendance }) },
+  };
+  try {
+    const r = await getSlots();
+    expect(r?.map.get("2026_5300100001")?.terms).toEqual([3]);
+    expect(r?.term).toEqual(attendance);
+  } finally {
+    g.chrome = saved;
+  }
+});
+
 test("画面: 表の rowSpan・見出し・今日の授業", () => {
   const t = renderToString(<CoursesScreen initial={courses} now={new Date(2026, 9, 26)} initialSlots={map} />);
   expect(t).toContain('rowSpan="2"');

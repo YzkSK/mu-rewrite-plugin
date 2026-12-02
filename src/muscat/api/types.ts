@@ -115,7 +115,13 @@ export type NewsDetail = {
   prevRef: string;
   nextRef: string;
   closeRef: string;
+  /** 「添付資料を確認」ボタン(添付がない掲示は "") */
+  attachRef: string;
+  /** 添付ダイアログのファイル(読み直しのとき、詳細と一緒に取る。parse の直後は空) */
+  attachments: NewsAttachment[];
 };
+/** 添付ダイアログの 1 行。ref はそのファイルのダウンロードボタン */
+export type NewsAttachment = { name: string; ref: string };
 /** groups はグループのタブのときだけ(そのとき items は全部をつないだもの)。empty は「データが存在しません」で行が 0 */
 export type NewsPage = {
   tabs: NewsTab[];
