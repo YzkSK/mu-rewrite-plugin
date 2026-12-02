@@ -33,7 +33,7 @@ export function RegAddSheet({ candidates, busy, onConfirm, onCancel }: Props) {
           <li key={r.boxRef || r.code} className={`flex items-start gap-2 rounded-[4px] border border-border p-2.5 ${r.status === "locked" ? "bg-muted" : "bg-card"}`}>
             {/* 変更不可(鍵)の授業はチェックを変えられない(外すと削除、付けると追加になってしまう) */}
             <Checkbox label={r.name} checked={checked[r.code] ?? r.checked} disabled={busy || !r.boxRef || r.status === "locked"} onChange={(v) => setChecked((s) => ({ ...s, [r.code]: v }))} />
-            <div className="flex min-w-0 flex-col gap-0.5 text-[11.5px] text-muted-foreground">
+            <div className="flex min-w-0 flex-col items-start gap-0.5 text-[11.5px] text-muted-foreground">
               <RegMark status={r.status} />
               <span>{[r.teacher, r.room, r.credits && `${r.credits} 単位`].filter(Boolean).join(" · ")}</span>
             </div>
