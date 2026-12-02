@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
@@ -40,7 +40,9 @@ test("札: 追加・エラー・?、鍵は aria-label、登録済は札なし", 
 });
 
 test("カードは科目名と「教員 · 教室」だけ。続きのコマは PC の表で 1 枚", () => {
+  setSystemTime(new Date("2026-12-01T09:00:00")); // スマホ一覧は今日の曜日を開くので火曜にする
   const html = render(page());
+  setSystemTime();
   expect(html).toContain("教員 A · オンライン");
   expect(html).not.toContain("2.0 単位");
   // 表の 1 枚 + スマホ一覧の 1 枚(火曜の 1・2 限)
