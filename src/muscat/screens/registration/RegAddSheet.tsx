@@ -30,13 +30,14 @@ export function RegAddSheet({ candidates, busy, onConfirm, onCancel }: Props) {
       {candidates.list.length === 0 && <p className="m-0 text-sm text-muted-foreground">このコマに選べる授業はありません</p>}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {candidates.list.map((r) => (
-          <li key={r.boxRef || r.code} className={`flex items-start gap-2 rounded-[4px] border border-border p-2.5 ${r.status === "locked" ? "bg-muted" : "bg-card"}`}>
-            {/* 変更不可(鍵)の授業はチェックを変えられない(外すと削除、付けると追加になってしまう) */}
-            <Checkbox label={r.name} checked={checked[r.code] ?? r.checked} disabled={busy || !r.boxRef || r.status === "locked"} onChange={(v) => setChecked((s) => ({ ...s, [r.code]: v }))} />
-            <div className="flex min-w-0 flex-col items-start gap-0.5 text-[11.5px] text-muted-foreground">
+          <li key={r.boxRef || r.code} className={`flex flex-col gap-0.5 rounded-[4px] border border-border p-2.5 ${r.status === "locked" ? "bg-muted" : "bg-card"}`}>
+            <div className="flex items-center gap-2">
+              {/* 変更不可(鍵)の授業はチェックを変えられない(外すと削除、付けると追加になってしまう) */}
+              <Checkbox label={r.name} checked={checked[r.code] ?? r.checked} disabled={busy || !r.boxRef || r.status === "locked"} onChange={(v) => setChecked((s) => ({ ...s, [r.code]: v }))} />
               <RegMark status={r.status} />
-              <span>{[r.teacher, r.room, r.credits && `${r.credits} 単位`].filter(Boolean).join(" · ")}</span>
             </div>
+            {/* 科目名の頭に揃える(チェック枠 16px + 間 8px) */}
+            <span className="pl-6 text-[11.5px] text-muted-foreground">{[r.teacher, r.room, r.credits && `${r.credits} 単位`].filter(Boolean).join(" · ")}</span>
           </li>
         ))}
       </ul>
