@@ -7,16 +7,18 @@ import type { MenuIds, MenuLabel } from "./session";
 import { getGrades } from "./grades";
 import { getInfoPage } from "./info";
 import { getTimetable } from "./timetable";
-import { markAllReadNews, readNews, searchNews } from "./news";
+import { markAllReadNews, newsDownload, readNews, searchNews } from "./news";
 import type { DriveStep } from "./driver/drive";
 import { parseGenericPage } from "./parse/generic";
 import { nothingToAnswer } from "./parse/safety";
 import { readHome, showDayHome } from "./home";
 import { addAddress, addFavorite, deleteAddresses, readSettings, resetFavorite, saveSettings, type SettingsSave } from "./settings";
+import type { RegDraft } from "./registrationChanges";
+import { back, cancelAdd, chooseCandidates, next, openAdd, readCourseSyllabus, readRegistration, removeCourse, resetRegistration, submitRegistration, toFinalCheck, toJudge } from "./registration";
 import { fillRoom, readRoom, type RoomValues } from "./room";
 import { findAndOpenSyllabus, readSyllabus, searchSyllabus, type SyllabusQuery, type SyllabusTarget } from "./syllabus";
 import { readTeacherSchedule, searchTeacher } from "./teacherSchedule";
-import type { Attendance, CourseDetail, GenericPage, GradeFilter, Grades, HomeEvent, HomePage, InfoPage, NewsPage, RoomInfo, RoomPage, RoomRow, SettingsPage, SyllabusDetail, SyllabusPage, TeacherEvent, TeacherSchedulePage, Timetable } from "./types";
+import type { Attendance, CourseDetail, GenericPage, GradeFilter, Grades, HomeEvent, HomePage, InfoPage, NewsPage, RoomInfo, RegAddTarget, RegCandidates, RegCourse, RegistrationPage, RoomPage, RoomRow, SettingsPage, SyllabusDetail, SyllabusPage, TeacherEvent, TeacherSchedulePage, Timetable } from "./types";
 import { fetchHomeEvents, fetchTeacherEvents } from "./teacherEvents";
 import { ParseError } from "./errors";
 import { roomBooking, roomInfo, roomMore, roomNext, roomSubmit } from "./roomFetch";
@@ -43,6 +45,8 @@ export type MuscatClient = {
     search(q: { keyword: string; course: string }): Promise<void>;
     /** 分類の「更新」→ 確認の OK。グループが無い・未読が無い・押せないときは ParseError */
     markAllRead(groupTitle: string): Promise<void>;
+    /** 添付ファイルのダウンロードボタン(ref)の ajax を送り、続く隠しボタンと同じ POST を組み立てる(送るのは画面側のフォーム) */
+    download(ref: string): Promise<ExportRequest>;
   };
   safety: {
     /** 生きたページの安否確認を汎用の形で読み、回答が必要なものが無いか(「対象のデータが存在しません」だけ)も返す */
@@ -94,6 +98,30 @@ export type MuscatClient = {
     addFavorite(menuValue: string): Promise<void>;
     resetFavorite(): Promise<void>;
   };
+  registration: {
+    /** 生きたページの履修登録(注意点・授業の選択〜完了)を読む */
+    read(): Promise<RegistrationPage>;
+    /** 注意点の「次へ」 */
+    next(): Promise<void>;
+    /** コマの「追加」で小窓を開き、候補を読む。読めなければ ParseError */
+    openAdd(target: RegAddTarget): Promise<Pick<RegCandidates, "title" | "list">>;
+    /** 授業コード → 入れたい状態。title は開いた小窓の題(違えば止める)。違う枠だけ押して「確定」(小窓は閉じる) */
+    choose(title: string, checked: Record<string, boolean>): Promise<void>;
+    /** 授業のシラバスのボタンで開く小窓を読み、閉じる(画面は動かない)。読めなければ ParseError */
+    syllabus(syllabusRef: string): Promise<SyllabusDetail>;
+    /** 追加の小窓を ✕ で閉じる */
+    cancelAdd(): Promise<void>;
+    /** 元のページで同じ授業(コードと科目名)を探して削除する */
+    remove(course: RegCourse): Promise<void>;
+    /** 操作リセット(確認は画面が先に出す) */
+    reset(): Promise<void>;
+    /** expected は画面が見せた変更内容。元のページと違えば見込判定へ進まず止める */
+    toFinalCheck(expected: RegDraft, readded?: string[]): Promise<void>;
+    toJudge(): Promise<void>;
+    back(): Promise<void>;
+    /** 「確認メールを配信しない」が noMail と違うときだけ押してから提出 */
+    submit(noMail: boolean, expected: RegDraft): Promise<void>;
+  };
   /** 教室予約の検索を、元のボタンを押さず同じ通信で直接送る */
   roomSubmit(): Promise<void>;
   /** 検索のあとの続きの教室(1 回 40 行)を直接取る。[] で終わり */
@@ -141,7 +169,7 @@ export function createMuscatClient(deps: {
       core.runLive(async (live) => {
         await live.drive([{ kind: "set", ref, value }]);
       }),
-    news: { read: () => readNews(core), search: (q) => searchNews(core, q), markAllRead: (t) => markAllReadNews(core, t) },
+    news: { read: () => readNews(core), search: (q) => searchNews(core, q), markAllRead: (t) => markAllReadNews(core, t), download: (r) => newsDownload(core, r) },
     safety: { read: () => core.runLive(async (live) => ({ nothingToAnswer: nothingToAnswer(live.doc), page: parseGenericPage(live.doc) })) },
     home: { read: () => readHome(core), showDay: (date, now) => showDayHome(core, date, now) },
     syllabus: {
@@ -177,6 +205,20 @@ export function createMuscatClient(deps: {
       addAddress: (v, k) => addAddress(core, v, k),
       addFavorite: (m) => addFavorite(core, m),
       resetFavorite: () => resetFavorite(core),
+    },
+    registration: {
+      read: () => readRegistration(core),
+      next: () => next(core),
+      openAdd: (target) => openAdd(core, target),
+      choose: (title, checked) => chooseCandidates(core, title, checked),
+      syllabus: (ref) => readCourseSyllabus(core, ref),
+      cancelAdd: () => cancelAdd(core),
+      remove: (course) => removeCourse(core, course),
+      reset: () => resetRegistration(core),
+      toFinalCheck: (expected, readded) => toFinalCheck(core, expected, readded),
+      toJudge: () => toJudge(core),
+      back: () => back(core),
+      submit: (noMail, expected) => submitRegistration(core, noMail, expected),
     },
     roomSubmit: () =>
       core.runLive(async (live) => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseAttendance } from "@/muscat/api/parse/attendance";
 import { parseTimetable } from "@/muscat/api/parse/timetable";
 import { errorToast } from "@/ui/Toast";
 import type { Timetable } from "@/muscat/api/types";
@@ -8,7 +9,7 @@ export type Placement = { term: number; day: string; periods: number[] };
 export type CourseSlots = { terms: number[]; slots: Placement[] };
 export type SlotMap = Map<string, CourseSlots>;
 
-const KEY = "mu-lms-slots-v2"; // v2: 年度つきのキー(前の形の保存は読まない)
+const KEY = "mu-lms-slots-v3"; // v3: 学期の手がかり(term)つき。前の形の保存は読まない
 const TTL = 24 * 3600 * 1000;
 
 /** 照合のキーは「年度_授業コード」= LMS の shortname "2026_5300100047" そのもの(授業コードは年度をまたいで使い回されうる) */
@@ -55,7 +56,8 @@ export function slotLabel(cs: CourseSlots): string {
   return [cs.terms.map((t) => `${t}学期`).join("・"), when].filter(Boolean).join(" ");
 }
 
-type Reply = { html?: string; busy?: boolean; login?: boolean; error?: string };
+/** html は裏から取った生の画面、timetable・attendance は前面の MUSCAT タブが読み終えたもの */
+type Reply = { html?: string; attendanceHtml?: string; timetable?: Timetable; attendance?: TermHint; busy?: boolean; login?: boolean; error?: string };
 type Chrome = {
   storage?: { local: { get(k: string): Promise<Record<string, unknown>>; set(o: object): Promise<void> } };
   runtime?: { sendMessage(msg: object, cb: (r?: Reply) => void): void; lastError?: { message?: string } };
@@ -74,14 +76,29 @@ function ask(): Promise<Reply | null> {
   });
 }
 
-async function load(): Promise<SlotMap | null> {
+/** 出席確認の画面から、今の学期を出すのに要る分だけ。学期は日が進むと変わるので、保存するのは学期でなくこれ(計算は描画のとき) */
+export type TermHint = { termKey: string; dates: string[] };
+type Loaded = { map: SlotMap; term?: TermHint };
+
+/** 出席確認が無い・読めないときは無し(学期は月からの推定になる) */
+function termHintOf(attendanceHtml: string | undefined): TermHint | undefined {
+  if (!attendanceHtml) return undefined;
   try {
-    const got = (await api()?.storage?.local.get(KEY))?.[KEY] as { at: number; map: [string, CourseSlots][] } | undefined;
-    if (got && Date.now() - got.at < TTL) return new Map(got.map);
+    const a = parseAttendance(new DOMParser().parseFromString(attendanceHtml, "text/html"));
+    return { termKey: a.termKey, dates: a.courses.flatMap((c) => c.sessions.map((s) => s.date)) };
+  } catch {
+    return undefined;
+  }
+}
+
+async function load(): Promise<Loaded | null> {
+  try {
+    const got = (await api()?.storage?.local.get(KEY))?.[KEY] as { at: number; map: [string, CourseSlots][]; term?: TermHint } | undefined;
+    if (got && Date.now() - got.at < TTL) return { map: new Map(got.map), term: got.term };
   } catch { /* 保存が読めなければ取り直す */ }
   const r = await ask();
-  if (!r?.html) { // busy・未ログイン・失敗は保存しない(3 桁の読みのまま)。なぜ使えなかったかだけ残す
-    miss = r?.busy ? "MUSCAT のタブを表示しているため読み込んでいません。別のタブに切り替えてから開き直すと読み込みます。"
+  if (!r?.html && !r?.timetable) { // busy・未ログイン・失敗は保存しない(3 桁の読みのまま)。なぜ使えなかったかだけ残す
+    miss = r?.busy ? "MUSCAT のタブが応答しませんでした。MUSCAT のタブを開き直すか、別のタブに切り替えてから開き直すと読み込みます。"
       : r?.login === false ? "MUSCAT にログインしていないため読み込めませんでした。"
       : "読み込みに失敗しました" + (r?.error ? `(${r.error})` : "") + "。";
     missLogin = r?.login === false;
@@ -92,9 +109,10 @@ async function load(): Promise<SlotMap | null> {
   miss = null;
   missLogin = false;
   try {
-    const map = buildSlots(parseTimetable(new DOMParser().parseFromString(r.html, "text/html")));
-    await api()?.storage?.local.set({ [KEY]: { at: Date.now(), map: [...map] } }).catch(() => {});
-    return map;
+    const map = buildSlots(r.timetable ?? parseTimetable(new DOMParser().parseFromString(r.html!, "text/html")));
+    const term = r.attendance ?? termHintOf(r.attendanceHtml);
+    await api()?.storage?.local.set({ [KEY]: { at: Date.now(), map: [...map], term } }).catch(() => {});
+    return { map, term };
   } catch (e) {
     console.error("[mu-lms]", e);
     miss = "時間割の画面を読み取れませんでした。";
@@ -102,7 +120,7 @@ async function load(): Promise<SlotMap | null> {
   }
 }
 
-let inflight: Promise<SlotMap | null> | null = null;
+let inflight: Promise<Loaded | null> | null = null;
 let miss: string | null = null;
 let missLogin = false; // miss の理由が MUSCAT 未ログインのとき
 
@@ -127,8 +145,8 @@ export function useSlotsMissToast(): Miss {
   return m;
 }
 
-/** MUSCAT の時間割から作った対応表。取れなければ null(呼び出し側は 3 桁の読みにフォールバック)。同時の呼び出しは 1 回にまとめる */
-export function getSlots(): Promise<SlotMap | null> {
+/** MUSCAT の時間割から作った対応表と、今の学期の手がかり。取れなければ null(呼び出し側は 3 桁の読みにフォールバック)。同時の呼び出しは 1 回にまとめる */
+export function getSlots(): Promise<Loaded | null> {
   return (inflight ??= load().finally(() => { inflight = null; }));
 }
 
@@ -136,7 +154,7 @@ export function getSlots(): Promise<SlotMap | null> {
 export function useSlots(initial?: SlotMap | null): SlotMap | null {
   const [slots, setSlots] = useState<SlotMap | null>(initial ?? null);
   useEffect(() => {
-    if (initial === undefined) void getSlots().then(setSlots);
+    if (initial === undefined) void getSlots().then((r) => setSlots(r?.map ?? null));
   }, [initial]);
   return slots;
 }

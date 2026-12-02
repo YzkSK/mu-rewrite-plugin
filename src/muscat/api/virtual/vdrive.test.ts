@@ -271,6 +271,88 @@ test("DataTable の 1 行だけ選ぶ表(ラジオ): 選んだ行に置き換え
   expect([...d.querySelectorAll("tr.ui-state-highlight")].map((r) => r.getAttribute("data-rk"))).toEqual(["22"]);
 });
 
+test("DataTable の行選択に behavior がある表: 選ぶ・外すで rowSelectCheckbox / rowUnselectCheckbox を送る。応答で閉じた小窓は close も送る", async () => {
+  const T = "funcForm:jugyoList";
+  const box = (rk: string) => `<tr data-rk="${rk}"><td class="ui-selection-column"><div class="ui-chkbox"><div class="ui-helper-hidden-accessible"><input type="checkbox"></div><div class="ui-chkbox-box" id="box${rk}"></div></div></td></tr>`;
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><input type="hidden" name="jakarta.faces.ViewState" value="vs1">
+    <div id="dlgX" class="ui-dialog" aria-hidden="false"><div id="${T}" class="ui-datatable"><table><tbody>${box("2026|1")}</tbody></table><input type="hidden" id="${T}_selection" name="${T}_selection" value=""></div></div>
+    <button id="funcForm:ok" type="button" onclick="${AB()}">確定</button></form>
+    ${cw("DataTable", T, `,behaviors:{${behavior("rowSelectCheckbox", T, `u:"${T}"`)},${behavior("rowUnselectCheckbox", T, `u:"${T}"`)}}`)}
+    ${cw("Dialog", "dlgX", `,behaviors:{close:function(ext,event){PrimeFaces.ab({s:"dlgX",e:"close",f:"funcForm",p:"dlgX",u:"funcForm:out"},ext);}}`).replace("w_dlgX", "dlgXVar")}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  const closing = `<partial-response><changes><update id="j_id__v_0:jakarta.faces.ViewState:1"><![CDATA[vs2]]></update></changes><eval><![CDATA[PF('dlgXVar').hide();]]></eval></partial-response>`;
+  const io = { post: async (_k: string, req: Req) => (sent.push(req), req.body.get("jakarta.faces.source") === "funcForm:go" ? closing : OK), page: async () => {} };
+  const click = (id: string) => vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById(id)!) }], io);
+  await click("box2026|1");
+  expect(sent[0]!.body.get("jakarta.faces.behavior.event")).toBe("rowSelectCheckbox");
+  expect(sent[0]!.body.get(`${T}_instantSelectedRowKey`)).toBe("2026|1"); // 実機の記録どおりの名前
+  expect(sent[0]!.body.get(`${T}_selection`)).toBe("2026|1");
+  await click("box2026|1");
+  expect(sent[1]!.body.get("jakarta.faces.behavior.event")).toBe("rowUnselectCheckbox");
+  expect(sent[1]!.body.get(`${T}_instantUnselectedRowKey`)).toBe("2026|1");
+  await click("funcForm:ok");
+  expect(sent).toHaveLength(4);
+  expect(sent[3]!.body.get("jakarta.faces.source")).toBe("dlgX");
+  expect(sent[3]!.body.get("jakarta.faces.behavior.event")).toBe("close");
+});
+
+test("応答でタブの入れ物が差し替わり、開いているタブが空なら tabChange + contentLoad で中身を取る(1 回だけ)", async () => {
+  const TB = "funcForm:tabArea";
+  const area = (inner: string) =>
+    `<div id="${TB}" class="ui-tabs"><ul class="ui-tabs-nav"><li><a href="#p0">A</a></li><li class="ui-state-active"><a href="#p1">B</a></li></ul>` +
+    `<div id="p0" class="ui-tabs-panel"></div><div id="p1" class="ui-tabs-panel">${inner}</div><input type="hidden" id="${TB}_activeIndex" name="${TB}_activeIndex" value="1"></div>`;
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><input type="hidden" name="jakarta.faces.ViewState" value="vs1">${area("<p>前の中身</p>")}
+    <button id="funcForm:go" type="button" onclick="${AB()}">取り消す</button></form>
+    ${cw("TabView", TB, `,dynamic:true,behaviors:{${behavior("tabChange", TB, `u:"${TB}"`)}}`)}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  // 1 本目の応答は入れ物ごと空のタブに替える。2 本目(中身を取る)の応答も空のままにして、取りに行くのが 1 回だけなことも見る
+  const emptied = `<partial-response><changes><update id="${TB}"><![CDATA[${area("")}]]></update></changes></partial-response>`;
+  const io = { post: async (_k: string, req: Req) => (sent.push(req), emptied), page: async () => {} };
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], io);
+  expect(sent).toHaveLength(2);
+  const b = sent[1]!.body;
+  expect([b.get("jakarta.faces.source"), b.get("jakarta.faces.behavior.event")]).toEqual([TB, "tabChange"]);
+  expect([b.get(`${TB}_contentLoad`), b.get(`${TB}_newTab`), b.get(`${TB}_tabindex`)]).toEqual(["true", "p1", "1"]);
+  // あとの操作でまた空になったら、もう一度取る(取り終えたら忘れる)
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], io);
+  expect(sent).toHaveLength(4);
+  expect(sent[3]!.body.get(`${TB}_contentLoad`)).toBe("true");
+});
+
+test("開いているタブが空でも、その応答で入れ物が差し替わっていなければ取りに行かない(中身が本当に空のタブ)", async () => {
+  const TB = "funcForm:tabArea";
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><div id="${TB}" class="ui-tabs"><div id="p0" class="ui-tabs-panel"></div><input type="hidden" id="${TB}_activeIndex" name="${TB}_activeIndex" value="0"></div>
+    <button id="funcForm:go" type="button" onclick="${AB()}">押す</button></form>${cw("TabView", TB, ",dynamic:true")}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], { post: async (_k: string, req: Req) => (sent.push(req), OK), page: async () => {} });
+  expect(sent).toHaveLength(1);
+});
+
+test("開いているタブに中身があれば、応答のあとに取りに行かない", async () => {
+  const TB = "funcForm:tabArea";
+  const d = new DOMParser().parseFromString(
+    `<form id="funcForm" action="/f" method="post"><div id="${TB}" class="ui-tabs"><div id="p0" class="ui-tabs-panel"><p>中身</p></div><input type="hidden" id="${TB}_activeIndex" name="${TB}_activeIndex" value="0"></div>
+    <button id="funcForm:go" type="button" onclick="${AB()}">押す</button></form>${cw("TabView", TB, ",dynamic:true")}`,
+    "text/html",
+  );
+  assignRefs(d);
+  const sent: Req[] = [];
+  await vdrive(d, [{ kind: "click", ref: assignRef(d.getElementById("funcForm:go")!) }], { post: async (_k: string, req: Req) => (sent.push(req), OK), page: async () => {} });
+  expect(sent).toHaveLength(1);
+});
+
 const TBL = "funcForm:jinjiListMd4";
 const tableDoc = () =>
   new DOMParser().parseFromString(

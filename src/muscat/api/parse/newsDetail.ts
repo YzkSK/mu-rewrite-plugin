@@ -30,5 +30,8 @@ export function parseNewsDetail(doc: Document): NewsDetail | null {
     prevRef: ref(dialog.querySelector('button[title^="前の掲示情報"]')),
     nextRef: ref(dialog.querySelector('button[title^="次の掲示情報"]')),
     closeRef: ref(dialog.querySelector(".ui-dialog-titlebar-close")),
+    // id は動的なので文字で探す
+    attachRef: ref([...dialog.querySelectorAll("button")].find((b) => squash(b.querySelector(".ui-button-text")?.textContent ?? "") === "添付資料を確認") ?? null),
+    attachments: [],
   };
 }

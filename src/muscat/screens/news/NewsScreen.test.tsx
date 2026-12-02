@@ -65,13 +65,15 @@ test("未読を新しい順に読む: 未読が無ければ無効", () => {
 const detail: NewsDetail = {
   title: "詳細の件名",
   fields: [{ label: "件名", text: "詳細の件名", html: "" }, { label: "本文", text: "", html: `<p onclick="x()">本文<script>alert(1)</script></p>` }],
-  flagged: false, flagRef: "d1", prevRef: "d2", nextRef: "d3", closeRef: "d4",
+  flagged: false, flagRef: "d1", prevRef: "d2", nextRef: "d3", closeRef: "d4", attachRef: "d5",
+  attachments: [{ name: "a.pdf(1KB)", ref: "d6" }],
 };
 
 test("詳細: 項目名と値、本文はサニタイズ、前の掲示・次の掲示・閉じる。未読に戻すは詳細に無い(一覧の行で切り替える)", () => {
   const html = render(ready({ detail, items: [item({ title: "詳細の件名" })] }));
   for (const s of ["詳細の件名", "本文", "前の掲示", "次の掲示", "閉じる", "</svg>掲示板", "min-[768px]:grid-cols-2"]) expect(html).toContain(s);
   expect(html).toContain("<p>本文</p>");
+  expect(html).toContain("a.pdf(1KB)");
   expect(html).not.toContain("onclick");
   const none = render(ready());
   expect(none).not.toContain("前の掲示");

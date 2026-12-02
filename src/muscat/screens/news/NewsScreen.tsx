@@ -179,7 +179,7 @@ export function NewsScreen({ client, initial, initialOpened = "", initialReading
                     <IconChevronLeft size={18} />
                     掲示板
                   </button>
-                  <NewsDetailView detail={detail!} busy={busy} onClick={detailClick} />
+                  <NewsDetailView client={client} detail={detail!} busy={busy} onClick={detailClick} />
                 </div>
               )}
             </div>

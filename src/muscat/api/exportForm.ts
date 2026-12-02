@@ -14,7 +14,11 @@ export const findExportButton = (doc: Document, text: ExportKind) =>
 export function exportRequestOf(doc: Document, text: ExportKind): ExportRequest | null {
   const btn = findExportButton(doc, text);
   const form = btn?.closest("form");
-  if (!btn || !form) return null;
+  return btn && form ? requestOfButton(btn, form) : null;
+}
+
+/** submit ボタンを押したときの、ふつうのフォーム送信(ボタンの id=値 + フォームの全項目) */
+export function requestOfButton(btn: HTMLButtonElement, form: HTMLFormElement): ExportRequest {
   const body = new URLSearchParams();
   appendFields(body, form);
   body.append(btn.name || btn.id, btn.value);

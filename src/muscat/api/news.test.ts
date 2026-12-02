@@ -55,6 +55,58 @@ test("news.markAllRead: 未読の無いグループ・無いグループは reje
   expect(bodies).toHaveLength(0);
 });
 
+const detailDialog = (attach: string) => `<div id="bsd00702:dialog" aria-hidden="false"><table class="ui-panelgrid singleTable"><tr><td class="ui-panelgrid-cell ui-widget-header"><label class="ui-outputlabel"><span class="ui-outputlabel-label">件名</span></label></td><td class="ui-panelgrid-cell">詳細の件名</td></tr></table>${attach}</div>`;
+const attachButton = `<button id="funcForm:att" type="button" onclick="${ab("funcForm:att")}"><span class="ui-button-text">添付資料を確認</span></button>`;
+const attachHtml = (attach: string) => `<form id="menuForm" action="/m"><input name="rx-token" value="t"></form><div id="funcContent"><form id="funcForm" action="/f" method="post"><input type="hidden" name="funcForm_SUBMIT" value="1"></form></div>
+  ${detailDialog(attach)}
+  <div id="pkx02201:dialog" aria-hidden="false"><form id="pkx02201:ch" action="/dl" method="post"><input type="hidden" name="pkx02201:ch_SUBMIT" value="1"><input type="hidden" name="jakarta.faces.ViewState" value="vs1">
+  <div class="tableDownloadRow"><div class="downLoadCellFilNm">a.pdf(1KB)</div><div class="alignRight">
+  <button id="pkx02201:ch:appendList:0:j_id_f" name="pkx02201:ch:appendList:0:j_id_f" type="submit" onclick="PrimeFaces.ab({s:&quot;pkx02201:ch:appendList:0:j_id_f&quot;,f:&quot;pkx02201:ch&quot;});return false;"><span class="fa fa-download"></span></button>
+  <button id="pkx02201:ch:appendList:0:j_id_g" name="pkx02201:ch:appendList:0:j_id_g" type="submit" class="dispNone">非表示</button></div></div></form></div>`;
+
+function setupAttach(attach: string) {
+  const bodies: URLSearchParams[] = [];
+  const f: Fetch = async (_url, init) => {
+    bodies.push(new URLSearchParams(String(init?.body ?? "")));
+    return new Response(xml, { status: 200 });
+  };
+  const doc = new DOMParser().parseFromString(attachHtml(attach), "text/html");
+  return { c: createMuscatClient({ fetch: f, doc, ids: {}, now }), bodies };
+}
+
+test("news.read: 添付のある詳細は添付資料を確認を 1 回だけ送って、attachments に入れる", async () => {
+  const { c, bodies } = setupAttach(attachButton);
+  const files = (await c.news.read()).detail!.attachments;
+  expect(files.map((x) => x.name)).toEqual(["a.pdf(1KB)"]);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]!.get("jakarta.faces.source")).toBe("funcForm:att");
+});
+
+test("news.read: 同じ詳細を読み直しても、添付資料を確認は押さない", async () => {
+  const { c, bodies } = setupAttach(attachButton);
+  await c.news.read();
+  const again = await c.news.read();
+  expect(again.detail!.attachments).toHaveLength(1);
+  expect(bodies).toHaveLength(1);
+});
+
+test("news.read: 添付の無い詳細は attachments が空で、何も押さない(前の掲示の添付ダイアログが開いたままでも拾わない)", async () => {
+  const { c, bodies } = setupAttach("");
+  expect((await c.news.read()).detail!.attachments).toEqual([]);
+  expect(bodies).toHaveLength(0);
+});
+
+test("news.download: ダウンロードは ajax を送ってから隠しボタンの名前入りの POST を返す", async () => {
+  const { c, bodies } = setupAttach(attachButton);
+  const files = (await c.news.read()).detail!.attachments;
+  bodies.length = 0;
+  const req = await c.news.download(files[0]!.ref);
+  expect(bodies[0]!.get("jakarta.faces.source")).toBe("pkx02201:ch:appendList:0:j_id_f");
+  expect(req.url.endsWith("/dl")).toBe(true);
+  expect(req.fields).toContainEqual(["pkx02201:ch:appendList:0:j_id_g", ""]);
+  expect(req.fields).toContainEqual(["pkx02201:ch_SUBMIT", "1"]);
+});
+
 test("press: ref の部品の通信を 1 回送る", async () => {
   const { c, bodies } = setup();
   const p = await c.news.read();
